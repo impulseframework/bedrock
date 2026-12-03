@@ -2125,11 +2125,16 @@ func TestOutlierThresholds(t *testing.T) {
 // substitution _BUILD_ARG_<NAME> in cloud-build.tf's substitutions map, from the stack's
 // own resource or local, which both triggers and the substitutions output carry; the
 // pipeline's image build waiting for a pull request's stack; the seeded Dockerfile
-// declaring each in the browser stages; and the README naming them. A placement with none
-// (beacon's) renders none of it.
+// declaring each in the browser stages, the Firebase web API key's ARG line alone, under
+// whatever name, carrying hadolint's exemption from its rule against an argument named
+// like a secret (DL3064) on the line right above it; and the README naming them. A
+// placement with none (beacon's) renders none of it.
 func TestBuildArguments(t *testing.T) {
 	t.Parallel()
 
+	// exemption is the reason and hadolint's pragma the Firebase web API key's ARG line
+	// carries: the pragma covers the next line alone.
+	const exemption = "# Not a secret: a Firebase web API key is public by design, and every browser receives it.\n# hadolint ignore=DL3064\n"
 	tests := []struct {
 		name      string
 		fixture   string
@@ -2153,7 +2158,7 @@ func TestBuildArguments(t *testing.T) {
 				"substitutions      = merge(local.substitutions, local.custom_substitutions, { _SEED = \"true\" })",
 			},
 			wantPipeline: []string{"    args: [deploy, pr-outputs]\n", "values the step before read from that stack (FIREBASE_API_KEY and PROJECT_ID)."},
-			wantDocker:   []string{"ARG VERSION\n# The values the stack makes that placement.json's buildArguments declares, which the\n# build script reads the same way: FIREBASE_API_KEY and PROJECT_ID.\nARG FIREBASE_API_KEY\nARG PROJECT_ID\nENV CI=true\n"},
+			wantDocker:   []string{"ARG VERSION\n# The values the stack makes that placement.json's buildArguments declares, which the\n# build script reads the same way: FIREBASE_API_KEY and PROJECT_ID.\n" + exemption + "ARG FIREBASE_API_KEY\nARG PROJECT_ID\nENV CI=true\n"},
 			wantReadme:   []string{"(`_BUILD_ARG_FIREBASE_API_KEY` and `_BUILD_ARG_PROJECT_ID`)", "This application declares\n  `FIREBASE_API_KEY` (`firebaseApiKey`) and `PROJECT_ID` (`projectId`).", "  - `hostname`: the service's canonical hostname in the environment.\n"},
 		},
 		{
@@ -2168,7 +2173,17 @@ func TestBuildArguments(t *testing.T) {
 			},
 			wantPipeline: []string{"values the step before read from that stack ("},
 			wantDocker:   []string{"ARG APP_ENV\nARG FIRESTORE_DB\nARG SITE_HOST\nENV CI=true\n"},
-			absent:       []string{"_BUILD_ARG_FIREBASE_API_KEY", "_BUILD_ARG_PROJECT_ID"},
+			absent:       []string{"_BUILD_ARG_FIREBASE_API_KEY", "_BUILD_ARG_PROJECT_ID", "hadolint ignore=DL3064\nARG"},
+		},
+		{
+			name:         "the Firebase web API key under another name keeps the exemption, and the project beside it has none",
+			fixture:      "harbor",
+			placement:    "placement.json",
+			args:         map[string]string{"SIGN_IN_KEY": "firebaseApiKey", "PROJECT_ID": "projectId"},
+			wantStack:    []string{"    _BUILD_ARG_SIGN_IN_KEY = nonsensitive(google_apikeys_key.firebase.key_string) # firebaseApiKey\n"},
+			wantPipeline: []string{"values the step before read from that stack (PROJECT_ID and SIGN_IN_KEY)."},
+			wantDocker:   []string{"# build script reads the same way: PROJECT_ID and SIGN_IN_KEY.\nARG PROJECT_ID\n" + exemption + "ARG SIGN_IN_KEY\nENV CI=true\n"},
+			absent:       []string{"_BUILD_ARG_FIREBASE_API_KEY", "\nARG FIREBASE_API_KEY\n"},
 		},
 		{
 			name:         "beacon's none: no substitution, the stack read after the image, no ARG",
@@ -2176,7 +2191,7 @@ func TestBuildArguments(t *testing.T) {
 			placement:    "placement-beacon.json",
 			wantPipeline: []string{"    args: [deploy, pr-outputs]\n"},
 			wantReadme:   []string{"(none: the placement declares no build argument)", "This application declares none."},
-			absent:       []string{"_BUILD_ARG_FIREBASE", "\nARG FIREBASE_API_KEY\n", "the step before read from that stack", "waitFor"},
+			absent:       []string{"_BUILD_ARG_FIREBASE", "\nARG FIREBASE_API_KEY\n", "the step before read from that stack", "waitFor", "hadolint ignore=DL3064\nARG"},
 		},
 	}
 	for _, tt := range tests {

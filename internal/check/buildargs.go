@@ -6,6 +6,7 @@
 package check
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -14,12 +15,32 @@ import (
 	"github.com/impulseframework/bedrock/internal/derive"
 )
 
+// firebaseExemption are the two lines the seeded Dockerfile writes right above the ARG of
+// the build argument carrying the Firebase web API key: the reason, then hadolint's pragma
+// exempting the ARG from its rule against an argument named like a secret (DL3064). The
+// pragma covers only the line right below it, and only with nothing after the rule's code.
+var firebaseExemption = [2]string{
+	"# Not a secret: a Firebase web API key is public by design, and every browser receives it.",
+	"# hadolint ignore=DL3064",
+}
+
 // BuildArgumentFinding is a build argument the placement declares that no stage of the
 // Dockerfile declares with ARG.
 type BuildArgumentFinding struct {
 	// Name is the argument's name, Value the catalog's value it carries.
 	Name  string
 	Value string
+}
+
+// exemption is what the refusal adds for an argument carrying the Firebase web API key:
+// the two lines to write right above its ARG, as the seeded Dockerfile does. Any other
+// argument's refusal adds nothing.
+func (f BuildArgumentFinding) exemption() string {
+	if f.Value != derive.BuildValueFirebaseAPIKey {
+		return ""
+	}
+
+	return fmt.Sprintf("; write the lines \"%s\" and \"%s\" right above it, as the seeded Dockerfile does: the CI's hadolint fails on an argument named like a secret, and its pragma covers only the line right below it", firebaseExemption[0], firebaseExemption[1])
 }
 
 // scanBuildArguments reads the Dockerfile at the application root for an ARG of each build

@@ -35,11 +35,16 @@
 # name, and the pipeline passes it as --build-arg NAME=value. The stage that builds with it
 # declares it, and the build reads it as an environment variable:
 #
+#     # Not a secret: a Firebase web API key is public by design, and every browser receives it.
+#     # hadolint ignore=DL3064
 #     ARG FIREBASE_API_KEY
 #     RUN bun run build
 #
-# bedrock check refuses a declared argument no stage declares. A local build passes it by
-# hand: podman build --build-arg FIREBASE_API_KEY=<key> ...
+# The Firebase web API key's ARG carries the two comment lines above it, as bedrock writes
+# them: the CI's hadolint fails on an argument named like a secret, and its pragma has to be
+# the line right above the ARG and hold nothing after the rule's code. bedrock check refuses
+# a declared argument no stage declares. A local build passes it by hand:
+# podman build --build-arg FIREBASE_API_KEY=<key> ...
 #
 # The pipeline's build is cloudbuild.yaml's BuildImage step. It builds the two dependency
 # stages below first and exports their layers alone to the registry's cache, one tag per
@@ -190,7 +195,8 @@ ENV APP_VERSION="${VERSION}" \
     APP_CONSOLE_DIST=/home/nonroot/web/dist/console
 
 WORKDIR /home/nonroot
-USER nonroot
+# The base image's nonroot account (user and group 65532), named by number.
+USER 65532:65532
 EXPOSE 8080
 
 ENTRYPOINT ["/app"]

@@ -346,7 +346,7 @@ func TestRun(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			wantOutput: []string{"22 owned file(s) match the code", "refused  Dockerfile:68 stage go-modules copies .; the stage copies only go.mod or go.sum (\"COPY . ./\"): the image build exports this stage's layers to the registry's cache"},
+			wantOutput: []string{"22 owned file(s) match the code", "refused  Dockerfile:73 stage go-modules copies .; the stage copies only go.mod or go.sum (\"COPY . ./\"): the image build exports this stage's layers to the registry's cache"},
 		},
 		{
 			name: "a build argument the placement declares that the Dockerfile does not is refused",

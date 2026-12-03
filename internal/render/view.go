@@ -372,12 +372,16 @@ type view struct {
 
 // buildArgument is one declared build argument as the templates name it: the name the
 // Dockerfile declares with ARG, the substitution that carries it, the catalog's value it
-// takes, and the OpenTofu expression the stack reads it from.
+// takes, and the OpenTofu expression the stack reads it from. FirebaseAPIKey reports the
+// Firebase web API key, which is public by design: the seeded Dockerfile's ARG line for it
+// carries hadolint's exemption from its rule against an argument named like a secret
+// (DL3064), whatever the name, and no other argument's does.
 type buildArgument struct {
-	Name         string
-	Substitution string
-	Value        string
-	Expr         string
+	Name           string
+	Substitution   string
+	Value          string
+	Expr           string
+	FirebaseAPIKey bool
 }
 
 // buildValueExprs are the catalog's values as the stack reads them, from its own
@@ -407,7 +411,7 @@ func (v *view) buildArguments() error {
 		if !ok {
 			return errors.Newf("buildArguments.%s names %s, which the stack has no expression for", name, value)
 		}
-		arg := buildArgument{Name: name, Substitution: derive.BuildArgumentSubstitution(name), Value: value, Expr: expr}
+		arg := buildArgument{Name: name, Substitution: derive.BuildArgumentSubstitution(name), Value: value, Expr: expr, FirebaseAPIKey: value == derive.BuildValueFirebaseAPIKey}
 		v.BuildArguments = append(v.BuildArguments, arg)
 		lines = append(lines, "    "+arg.Substitution+" = "+arg.Expr+" # "+arg.Value)
 		names = append(names, arg.Name)

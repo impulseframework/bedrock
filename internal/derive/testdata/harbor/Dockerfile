@@ -61,6 +61,8 @@ COPY --from=bun-binary /usr/local/bin/bun /usr/local/bin/bun
 # and the environment project, values the stack makes that placement.json's
 # buildArguments declares, reach it the same way.
 ARG VERSION
+# Not a secret: a Firebase web API key is public by design, and every browser receives it.
+# hadolint ignore=DL3064
 ARG FIREBASE_API_KEY
 ARG PROJECT_ID
 ENV CI=true
@@ -102,7 +104,7 @@ ENV APP_VERSION="${VERSION}" \
     APP_PORTAL_DIST=/home/nonroot/portal/dist/portal
 
 WORKDIR /home/nonroot
-USER nonroot
+USER 65532:65532
 EXPOSE 8080
 
 ENTRYPOINT ["/app"]

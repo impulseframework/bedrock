@@ -85,9 +85,14 @@ func TestReport_Write_buildArguments(t *testing.T) {
 		want    string
 	}{
 		{
-			name:    "the Firebase key",
+			name:    "the Firebase key, with the two lines to write above its ARG",
 			finding: BuildArgumentFinding{Name: "FIREBASE_API_KEY", Value: "firebaseApiKey"},
-			want:    "  refused  placement.json declares build argument FIREBASE_API_KEY (firebaseApiKey), which the Dockerfile does not declare: add the line \"ARG FIREBASE_API_KEY\" to the stage that builds with it (a browser build stage, before its build), since a build argument reaches only the stages that declare it\n",
+			want:    "  refused  placement.json declares build argument FIREBASE_API_KEY (firebaseApiKey), which the Dockerfile does not declare: add the line \"ARG FIREBASE_API_KEY\" to the stage that builds with it (a browser build stage, before its build), since a build argument reaches only the stages that declare it; write the lines \"# Not a secret: a Firebase web API key is public by design, and every browser receives it.\" and \"# hadolint ignore=DL3064\" right above it, as the seeded Dockerfile does: the CI's hadolint fails on an argument named like a secret, and its pragma covers only the line right below it\n",
+		},
+		{
+			name:    "the Firebase key under another name, the same two lines",
+			finding: BuildArgumentFinding{Name: "SIGN_IN_KEY", Value: "firebaseApiKey"},
+			want:    "  refused  placement.json declares build argument SIGN_IN_KEY (firebaseApiKey), which the Dockerfile does not declare: add the line \"ARG SIGN_IN_KEY\" to the stage that builds with it (a browser build stage, before its build), since a build argument reaches only the stages that declare it; write the lines \"# Not a secret: a Firebase web API key is public by design, and every browser receives it.\" and \"# hadolint ignore=DL3064\" right above it, as the seeded Dockerfile does: the CI's hadolint fails on an argument named like a secret, and its pragma covers only the line right below it\n",
 		},
 		{
 			name:    "the hostname",
@@ -109,5 +114,21 @@ func TestReport_Write_buildArguments(t *testing.T) {
 				t.Errorf("Write() = %q, want a last line %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestFirebaseExemption_isWhatTheSeededDockerfileWrites holds the two lines the refusal
+// names for the Firebase web API key to the ones the render writes right above that ARG,
+// so a person who follows the refusal writes what bedrock seeds.
+func TestFirebaseExemption_isWhatTheSeededDockerfileWrites(t *testing.T) {
+	t.Parallel()
+
+	seeded, err := os.ReadFile(filepath.Join(golden, "root", "Dockerfile"))
+	if err != nil {
+		t.Fatalf("os.ReadFile() error = %v", err)
+	}
+	want := firebaseExemption[0] + "\n" + firebaseExemption[1] + "\nARG FIREBASE_API_KEY\n"
+	if !bytes.Contains(seeded, []byte(want)) {
+		t.Errorf("harbor's seeded Dockerfile lacks the lines the refusal names, right above the key's ARG:\n%s", want)
 	}
 }
