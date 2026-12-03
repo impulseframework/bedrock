@@ -2173,7 +2173,7 @@ func TestBuildArguments(t *testing.T) {
 			},
 			wantPipeline: []string{"values the step before read from that stack ("},
 			wantDocker:   []string{"ARG APP_ENV\nARG FIRESTORE_DB\nARG SITE_HOST\nENV CI=true\n"},
-			absent:       []string{"_BUILD_ARG_FIREBASE_API_KEY", "_BUILD_ARG_PROJECT_ID", "hadolint"},
+			absent:       []string{"_BUILD_ARG_FIREBASE_API_KEY", "_BUILD_ARG_PROJECT_ID", "hadolint ignore=DL3064\nARG"},
 		},
 		{
 			name:         "the Firebase web API key under another name keeps the exemption, and the project beside it has none",
@@ -2191,7 +2191,7 @@ func TestBuildArguments(t *testing.T) {
 			placement:    "placement-beacon.json",
 			wantPipeline: []string{"    args: [deploy, pr-outputs]\n"},
 			wantReadme:   []string{"(none: the placement declares no build argument)", "This application declares none."},
-			absent:       []string{"_BUILD_ARG_FIREBASE", "\nARG FIREBASE_API_KEY\n", "the step before read from that stack", "waitFor", "hadolint"},
+			absent:       []string{"_BUILD_ARG_FIREBASE", "\nARG FIREBASE_API_KEY\n", "the step before read from that stack", "waitFor", "hadolint ignore=DL3064\nARG"},
 		},
 	}
 	for _, tt := range tests {

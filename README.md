@@ -426,9 +426,16 @@ and what its absence means:
 
   ```dockerfile
   FROM node AS web-build-env
+  # Not a secret: a Firebase web API key is public by design, and every browser receives it.
+  # hadolint ignore=DL3064
   ARG FIREBASE_API_KEY
   RUN bun run build    # the build script reads FIREBASE_API_KEY from its environment
   ```
+
+  A Firebase web API key is public by design, so the two comment lines exempt its `ARG`
+  from the rule of hadolint, which the application's CI runs, against an argument named
+  like a secret (DL3064); the pragma has to be the line right above the `ARG` and hold
+  nothing after the rule's code.
 
   `bedrock check` refuses a declared argument no stage of the Dockerfile declares. A build
   argument is part of the layer cache key: every layer after the `ARG` is built again
@@ -735,7 +742,8 @@ It also refuses:
   protected resource lifts nothing.
 - a build argument `placement.json` declares (`buildArguments`) that no stage of the
   Dockerfile declares with `ARG`, naming the line to add (`ARG FIREBASE_API_KEY`) to the
-  stage that builds with it: the image build would be given the value and drop it. An
+  stage that builds with it, and for the Firebase web API key the two lines to write
+  right above it: the image build would be given the value and drop it. An
   `ARG` before the first `FROM` does not count, since it reaches the `FROM` lines alone.
   `render` refuses a value the stack does not make for the code (`firebaseApiKey`
   without `APP_FIREBASE_API_KEY`, `firestoreDatabase` without `APP_FIRESTORE_DATABASE`).

@@ -840,7 +840,7 @@ func (r *Report) writeImage(w io.Writer) {
 		fmt.Fprintf(w, "  refused  Dockerfile:%d stage %s %s (%q): the image build exports this stage's layers to the registry's cache, which every environment's build reads, so the stage holds its install and nothing else\n", s.Line, s.Stage, s.Problem, s.Instruction)
 	}
 	for _, ba := range r.BuildArguments {
-		fmt.Fprintf(w, "  refused  placement.json declares build argument %s (%s), which the Dockerfile does not declare: add the line \"ARG %s\" to the stage that builds with it (a browser build stage, before its build), since a build argument reaches only the stages that declare it\n", ba.Name, ba.Value, ba.Name)
+		fmt.Fprintf(w, "  refused  placement.json declares build argument %s (%s), which the Dockerfile does not declare: add the line \"ARG %s\" to the stage that builds with it (a browser build stage, before its build), since a build argument reaches only the stages that declare it%s\n", ba.Name, ba.Value, ba.Name, ba.exemption())
 	}
 	if r.Programs != nil {
 		writeRefusal(w, r.Programs.Refusal(dockerfileName))
