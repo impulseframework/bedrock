@@ -215,7 +215,8 @@ ENV APP_VERSION="${VERSION}" \
     APP_PROGRAMS=/programs
 
 WORKDIR /home/nonroot
-USER nonroot
+# The base image's nonroot account (user and group 65532), named by number.
+USER 65532:65532
 EXPOSE 8080
 
 # No ENTRYPOINT: the default command is the first site's binary, and each site's Cloud Run

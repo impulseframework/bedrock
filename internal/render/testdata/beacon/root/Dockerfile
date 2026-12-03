@@ -190,7 +190,8 @@ ENV APP_VERSION="${VERSION}" \
     APP_CONSOLE_DIST=/home/nonroot/web/dist/console
 
 WORKDIR /home/nonroot
-USER nonroot
+# The base image's nonroot account (user and group 65532), named by number.
+USER 65532:65532
 EXPOSE 8080
 
 ENTRYPOINT ["/app"]

@@ -102,9 +102,7 @@ ENV CGO_ENABLED=0 \
 
 # The values the stack makes that placement.json's buildArguments declares, read by the
 # compile as environment variables.
-{{- range .BuildArguments}}
-ARG {{.Name}}
-{{- end}}
+{{- template "build_arguments" .BuildArguments}}
 {{- end}}
 
 WORKDIR /go/src/app
@@ -167,9 +165,7 @@ ARG VERSION
 {{- if $.BuildArguments}}
 # The values the stack makes that placement.json's buildArguments declares, which the
 # build script reads the same way: {{$.BuildArgumentList}}.
-{{- range $.BuildArguments}}
-ARG {{.Name}}
-{{- end}}
+{{- template "build_arguments" $.BuildArguments}}
 {{- end}}
 ENV CI=true
 
@@ -225,7 +221,8 @@ ENV {{if .Image.VersionVar}}{{.Image.VersionVar}}="${VERSION}" \
     {{.Var}}=/home/nonroot/{{.Workspace}}/{{.Path}}{{end}}{{end}}
 
 WORKDIR /home/nonroot
-USER nonroot
+# The base image's nonroot account (user and group 65532), named by number.
+USER 65532:65532
 EXPOSE 8080
 {{- if .Image.Multi}}
 
@@ -237,4 +234,13 @@ CMD ["{{(index .Image.Sites 0).Binary}}"]
 {{- else}}
 
 ENTRYPOINT ["/app"]
+{{- end}}
+{{- define "build_arguments"}}
+{{- range .}}
+{{- if .FirebaseAPIKey}}
+# Not a secret: a Firebase web API key is public by design, and every browser receives it.
+# hadolint ignore=DL3064
+{{- end}}
+ARG {{.Name}}
+{{- end}}
 {{- end}}
