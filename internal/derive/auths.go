@@ -155,7 +155,7 @@ func (m *Model) auth(a *app.App, cfg *config, profile *app.Profile, pkg *app.Aut
 	outlets := boundOutlets(profile, pkg.Path)
 	for i := range constructions[0].Methods {
 		registration := &constructions[0].Methods[i]
-		method := Method{Auth: pkg.Name, Name: registration.Name, Kind: registration.Kind, Authority: registration.Authority, Tenants: registration.Tenants, PersonalAccounts: registration.PersonalAccounts}
+		method := registeredMethod(pkg.Name, registration)
 		switch {
 		case method.Directory():
 			if err := m.registrationVariables(cfg, &method); err != nil {
@@ -188,6 +188,22 @@ func (m *Model) auth(a *app.App, cfg *config, profile *app.Profile, pkg *app.Aut
 	}
 
 	return auth, nil
+}
+
+// registeredMethod is the Method an auth's registration makes before its variables and
+// routes are settled: its name, kind and authority, and whom it admits as the scan read
+// it, a Microsoft registration's tenants and a Google registration's Workspaces.
+func registeredMethod(auth string, registration *app.Method) Method {
+	return Method{
+		Auth:             auth,
+		Name:             registration.Name,
+		Kind:             registration.Kind,
+		Authority:        registration.Authority,
+		Tenants:          registration.Tenants,
+		PersonalAccounts: registration.PersonalAccounts,
+		Workspaces:       registration.Workspaces,
+		GoogleAccounts:   registration.GoogleAccounts,
+	}
 }
 
 // administrator finds the auth's first-administrator variable by the convention and

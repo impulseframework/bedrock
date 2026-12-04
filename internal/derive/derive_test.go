@@ -67,6 +67,12 @@ func methodLine(a *Auth, m *Method) string {
 			line += "+personal"
 		}
 	}
+	if m.Workspaces != "" {
+		line += "; workspaces " + m.Workspaces
+		if m.GoogleAccounts {
+			line += "+accounts"
+		}
+	}
 	if m.GroupPrefixDefault != "" || m.GroupLookupDefault != "" {
 		line += "; groups " + m.GroupPrefixDefault + " " + m.GroupLookupDefault
 	}
@@ -153,14 +159,14 @@ func TestDerive(t *testing.T) {
 			wantMigrate:  []string{LevelCore, LevelData},
 			wantJobs:     []string{LevelCore, LevelData},
 			wantMethods: []string{
-				// The members registration builds its tenant through a helper that reads the
-				// administered tenants, the way impulse writes it, so the scan reads no shape.
+				// The members registration builds its tenant in its slot function, the way
+				// impulse writes it, which the scan reads as one tenant.
 				"members/directory azure application: outlet portal, callback GET /portal/api/user/directory/callback, logout GET /portal/api/user/directory/logout; TenantID=APP_MEMBERS_DIRECTORY_TENANT_ID AdministeredTenants=APP_MEMBERS_DIRECTORY_ADMINISTERED_TENANTS ClientID=APP_MEMBERS_DIRECTORY_CLIENT_ID ClientSecret=APP_MEMBERS_DIRECTORY_CLIENT_SECRET RedirectURL=APP_MEMBERS_DIRECTORY_REDIRECT_URL; tenants one",
 				// The okta registration is an organization's own identity provider (the generic
 				// OpenID Connect method with a client secret): a directory method whose issuer
 				// stands where a Microsoft or Google registration's organization slot does.
 				"members/okta oidc application: outlet portal, callback GET /portal/api/user/okta/callback; Issuer=APP_MEMBERS_OKTA_ISSUER ClientID=APP_MEMBERS_OKTA_CLIENT_ID ClientSecret=APP_MEMBERS_OKTA_CLIENT_SECRET RedirectURL=APP_MEMBERS_OKTA_REDIRECT_URL",
-				"staff/directory google directory: outlet default, callback GET /api/user/directory/callback; HostedDomain=APP_STAFF_DIRECTORY_HOSTED_DOMAIN AdministeredWorkspaces=APP_STAFF_DIRECTORY_ADMINISTERED_WORKSPACES ClientID=APP_STAFF_DIRECTORY_CLIENT_ID ClientSecret=APP_STAFF_DIRECTORY_CLIENT_SECRET RedirectURL=APP_STAFF_DIRECTORY_REDIRECT_URL GroupPrefix=APP_STAFF_DIRECTORY_GROUP_PREFIX GroupLookup=APP_STAFF_DIRECTORY_GROUP_LOOKUP; groups staff- direct",
+				"staff/directory google directory: outlet default, callback GET /api/user/directory/callback; HostedDomain=APP_STAFF_DIRECTORY_HOSTED_DOMAIN AdministeredWorkspaces=APP_STAFF_DIRECTORY_ADMINISTERED_WORKSPACES ClientID=APP_STAFF_DIRECTORY_CLIENT_ID ClientSecret=APP_STAFF_DIRECTORY_CLIENT_SECRET RedirectURL=APP_STAFF_DIRECTORY_REDIRECT_URL GroupPrefix=APP_STAFF_DIRECTORY_GROUP_PREFIX GroupLookup=APP_STAFF_DIRECTORY_GROUP_LOOKUP; workspaces one; groups staff- direct",
 			},
 			wantSchema: Schema{MigrationsDir: "schema/migrations", MigrateCall: "pkg/deploy MigrateSchema", GenerateDir: "cmd/generate", GeneratePackage: "generate"},
 			wantHostnames: map[string]string{

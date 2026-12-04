@@ -530,6 +530,57 @@ func TestTenantSlot(t *testing.T) {
 	}
 }
 
+// TestRegisteredMethod copies whom a registration admits, as the scan read it, onto the
+// Method: a Microsoft registration's tenant shape and personal accounts, a Google
+// registration's Workspace shape and any Google account, and nothing for a Google
+// registration whose shape the scan did not read, which is not refused.
+func TestRegisteredMethod(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		registration app.Method
+		want         Method
+	}{
+		{
+			name:         "any Workspace and any Google account",
+			registration: app.Method{Kind: app.MethodGoogle, Name: "directory", Authority: app.AuthorityApplication, Workspaces: app.WorkspacesAny, GoogleAccounts: true},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodGoogle, Authority: app.AuthorityApplication, Workspaces: app.WorkspacesAny, GoogleAccounts: true},
+		},
+		{
+			name:         "one Workspace",
+			registration: app.Method{Kind: app.MethodGoogle, Name: "directory", Authority: app.AuthorityDirectory, Workspaces: app.WorkspacesOne},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodGoogle, Authority: app.AuthorityDirectory, Workspaces: app.WorkspacesOne},
+		},
+		{
+			name:         "a Google registration with no shape read",
+			registration: app.Method{Kind: app.MethodGoogle, Name: "directory", Authority: app.AuthorityApplication},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodGoogle, Authority: app.AuthorityApplication},
+		},
+		{
+			name:         "one tenant and personal accounts",
+			registration: app.Method{Kind: app.MethodAzure, Name: "directory", Authority: app.AuthorityApplication, Tenants: app.TenantsOne, PersonalAccounts: true},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodAzure, Authority: app.AuthorityApplication, Tenants: app.TenantsOne, PersonalAccounts: true},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := registeredMethod("staff", &tt.registration)
+			if got.Auth != tt.want.Auth || got.Name != tt.want.Name || got.Kind != tt.want.Kind || got.Authority != tt.want.Authority {
+				t.Errorf("registeredMethod() = %s/%s %s %s, want %s/%s %s %s", got.Auth, got.Name, got.Kind, got.Authority, tt.want.Auth, tt.want.Name, tt.want.Kind, tt.want.Authority)
+			}
+			if got.Tenants != tt.want.Tenants || got.PersonalAccounts != tt.want.PersonalAccounts {
+				t.Errorf("registeredMethod() tenants %q, personal accounts %t; want %q, %t", got.Tenants, got.PersonalAccounts, tt.want.Tenants, tt.want.PersonalAccounts)
+			}
+			if got.Workspaces != tt.want.Workspaces || got.GoogleAccounts != tt.want.GoogleAccounts {
+				t.Errorf("registeredMethod() workspaces %q, Google accounts %t; want %q, %t", got.Workspaces, got.GoogleAccounts, tt.want.Workspaces, tt.want.GoogleAccounts)
+			}
+		})
+	}
+}
+
 // TestMethodRoutes settles a directory method's routes from the outlet its auth is bound
 // to: the callback under the outlet's prefix, and the front-channel logout for a
 // Microsoft registration. An auth bound to no outlet or to two is refused, since a
