@@ -1346,10 +1346,29 @@ release there:
    test identity gateway.
 {{else -}}
 {{.Step}}. In the Google Cloud console, in the environment project, for {{.Label}}:
+{{- if eq .ConsentAudience "External"}}
+   first the project's consent screen (APIs & Services > OAuth consent screen;
+   one per project, shared by every application's client in it), with the
+   audience **External**. This registration admits
+   {{.GoogleAdmits}}, and at an Internal consent screen
+   Google refuses an account outside the organization (its `org_internal`
+   error) before the application is reached. With the audience External,
+   whether the consent screen's publishing status is Testing or In production,
+   Google lets any Google account through a sign-in that asks only for the
+   person's name, email address and profile, as this registration's does; the
+   application then admits whom the registration admits. A registration in the
+   project that reads role groups asks Google for more, and while the consent
+   screen is in Testing Google lets through only the accounts listed on it as
+   test users (up to 100), so list that registration's people there as soon as
+   the audience is External (Google's help page "Manage App Audience" has the
+   rules of each status).
+   Then APIs & Services > Credentials >
+{{- else}}
    first the project's consent screen, if the organization has not configured
    it there yet (APIs & Services > OAuth consent screen, audience **Internal**,
    so only the organization's own users sign in; one per project, shared by
    every application's client in it). Then APIs & Services > Credentials >
+{{- end}}
    Create credentials > OAuth client ID, type Web application, authorized
    redirect URI = output `{{.Var "REDIRECT_URL"}}`. Put the client ID in
    `terraform.tfvars` (`{{.Var "CLIENT_ID"}}`){{if .Slot}}, the Workspaces it admits,
@@ -1382,6 +1401,13 @@ release there:
    its members can view its member list (the infrastructure repository's
    README, "The role groups"). If the role groups
    are nested, set `{{.Var "GROUP_LOOKUP"}} = "nested"` in `terraform.tfvars`.
+   Where the project's consent screen is External, because a registration
+   there admits Google accounts outside the organization, and its publishing
+   status is Testing, list each person who signs in here among its test users
+   first: this sign-in asks Google for the person's groups beside their name,
+   email address and profile, and in Testing Google lets through only the
+   listed test users (up to 100) at a sign-in that asks for more than those
+   three.
 {{- end}}
 {{end -}}
 {{end -}}

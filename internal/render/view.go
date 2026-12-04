@@ -1338,6 +1338,54 @@ func (m *methodView) AccountType() accountType {
 	}
 }
 
+// The audiences of a Google project's consent screen, as the Google Cloud console spells
+// them.
+const (
+	audienceInternal = "Internal"
+	audienceExternal = "External"
+)
+
+// ConsentAudience is the audience of the project's consent screen that a Google
+// registration's hand step names: Internal for one Workspace and nothing else, External
+// for listed Workspaces, any Workspace or any Google account, alone or beside
+// Workspaces, and empty for another kind and for a Google registration whose shape the
+// scan did not read. Google refuses an account outside the organization at an Internal
+// consent screen, before the application is reached, so a registration admitting any
+// such account needs External. One Workspace is taken to be the organization's own,
+// whose domain the placement gives the hosted domain.
+func (m *methodView) ConsentAudience() string {
+	if m.Kind != app.MethodGoogle {
+		return ""
+	}
+	switch {
+	case m.GoogleAccounts:
+		return audienceExternal
+	case m.Workspaces == app.WorkspacesOne:
+		return audienceInternal
+	case m.Workspaces == app.WorkspacesListed || m.Workspaces == app.WorkspacesAny:
+		return audienceExternal
+	default:
+		return ""
+	}
+}
+
+// GoogleAdmits is whom a Google registration behind an External consent screen admits,
+// for its hand step: any Google account where it admits one, beside Workspaces or
+// alone, else the accounts of the Workspaces it lists, or an account of any Google
+// Workspace; empty for a registration whose consent screen is not External.
+func (m *methodView) GoogleAdmits() string {
+	switch {
+	case m.ConsentAudience() != audienceExternal:
+		return ""
+	case m.GoogleAccounts:
+		return "any Google account"
+	case m.Workspaces == app.WorkspacesListed:
+		return "the accounts of the Workspaces it lists"
+	default:
+		return "an account of any Google Workspace"
+	}
+}
+
 // methods prepares the directory methods: one view per registration, each with its
 // client secret found among the secrets by the registration's variable.
 func (v *view) methods() error {

@@ -227,6 +227,125 @@ func TestMicrosoftHandStep(t *testing.T) {
 	}
 }
 
+// TestGoogleHandStep renders the README's hand step for a Google registration under
+// every Workspace shape, over the harbor fixture's registration with its shape and its
+// slot setting varied: the audience of the project's consent screen the registration can
+// work behind, Internal for the organization's one Workspace and External where it admits
+// accounts outside the organization, with whom it admits and what Google lets through at
+// each publishing status; and, for a registration that reads role groups, the test users
+// an External consent screen in Testing needs. A shape the scan did not read renders the
+// Internal text.
+func TestGoogleHandStep(t *testing.T) {
+	t.Parallel()
+
+	const (
+		roleGroups = "list each person who signs in here among its test users"
+		external   = "audience **External**"
+		admits     = "This registration admits"
+	)
+	internal := []string{"if the organization has not configured", "audience **Internal**", "so only the organization's own users sign in"}
+	tests := []struct {
+		name     string
+		shape    string
+		accounts bool
+		// slot is the slot setting the registration declares in place of harbor's hosted
+		// domain: FieldHostedDomain, FieldWorkspaces, or none.
+		slot string
+		// noGroups takes the registration's group prefix and group lookup out of its
+		// variables: a registration that reads no role groups.
+		noGroups bool
+		want     []string
+		wantNot  []string
+	}{
+		{
+			name: "one Workspace", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain,
+			want:    append(slices.Clone(internal), roleGroups),
+			wantNot: []string{external, admits},
+		},
+		{
+			name: "one Workspace and any Google account", shape: app.WorkspacesOne, accounts: true, slot: derive.FieldHostedDomain,
+			want:    []string{external, admits + "\n   any Google account, and at an Internal consent screen", "its `org_internal`", "asks only for the", "test users (up to 100)", "Then APIs & Services > Credentials >", "Create credentials > OAuth client ID"},
+			wantNot: []string{"audience **Internal**", "if the organization has not configured"},
+		},
+		{
+			name: "listed Workspaces", shape: app.WorkspacesListed, slot: derive.FieldWorkspaces,
+			want: []string{external, "the accounts of the Workspaces it lists, and at an Internal consent screen", "`staff_directory_workspaces`"},
+		},
+		{
+			name: "listed Workspaces and any Google account", shape: app.WorkspacesListed, accounts: true, slot: derive.FieldWorkspaces,
+			want: []string{external, "any Google account, and at an Internal consent screen"},
+		},
+		{
+			name: "any Workspace", shape: app.WorkspacesAny,
+			want: []string{external, "an account of any Google Workspace, and at an Internal consent screen"},
+		},
+		{
+			name: "any Workspace and any Google account", shape: app.WorkspacesAny, accounts: true,
+			want: []string{external, "any Google account, and at an Internal consent screen"},
+		},
+		{
+			name: "any Google account alone", shape: app.WorkspacesAccounts, accounts: true,
+			want: []string{external, "any Google account, and at an Internal consent screen"},
+		},
+		{
+			name: "a shape the scan did not read", slot: derive.FieldHostedDomain,
+			want:    append(slices.Clone(internal), roleGroups),
+			wantNot: []string{external, admits},
+		},
+		{
+			name: "one Workspace reading no role groups", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain, noGroups: true,
+			want:    internal,
+			wantNot: []string{roleGroups},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := deriveFixture(t, "harbor", "placement.json")
+			var method *derive.Method
+			for _, d := range m.DirectoryMethods() {
+				if d.Kind == app.MethodGoogle {
+					method = d
+				}
+			}
+			if method == nil {
+				t.Fatal("harbor registers no Google method")
+			}
+			method.Workspaces, method.GoogleAccounts = tt.shape, tt.accounts
+			hostedDomain := method.Variables[derive.FieldHostedDomain]
+			delete(method.Variables, derive.FieldHostedDomain)
+			if tt.slot != "" {
+				slot := *hostedDomain
+				method.Variables[tt.slot] = &slot
+			}
+			if tt.noGroups {
+				delete(method.Variables, derive.FieldGroupPrefix)
+				delete(method.Variables, derive.FieldGroupLookup)
+			}
+			files, err := Render(m)
+			if err != nil {
+				t.Fatalf("Render() error = %v", err)
+			}
+			readme := stackReadme(files)
+			step, ok := handStep(readme, "In the Google Cloud console")
+			if !ok {
+				t.Fatalf("the README renders no Google hand step:\n%s", readme)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(step, want) {
+					t.Errorf("the step lacks %q:\n%s", want, step)
+				}
+			}
+			for _, wantNot := range tt.wantNot {
+				if strings.Contains(step, wantNot) {
+					t.Errorf("the step carries %q:\n%s", wantNot, step)
+				}
+			}
+		})
+	}
+}
+
 // TestIdentityProviderHandStep renders the README's hand step for a registration with an
 // organization's own identity provider (harbor's okta registration, the generic OpenID
 // Connect method with a client secret) under either authority for role membership: the

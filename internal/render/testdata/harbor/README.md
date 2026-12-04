@@ -1237,6 +1237,13 @@ release there:
    its members can view its member list (the infrastructure repository's
    README, "The role groups"). If the role groups
    are nested, set `staff_directory_group_lookup = "nested"` in `terraform.tfvars`.
+   Where the project's consent screen is External, because a registration
+   there admits Google accounts outside the organization, and its publishing
+   status is Testing, list each person who signs in here among its test users
+   first: this sign-in asks Google for the person's groups beside their name,
+   email address and profile, and in Testing Google lets through only the
+   listed test users (up to 100) at a sign-in that asks for more than those
+   three.
 4. In the Google Workspace Admin console, once for the organization: a mailbox the
    application sends its mail as (a no-reply address of the organization's domain),
    with 2-step verification turned on and an app password generated for it, and the
