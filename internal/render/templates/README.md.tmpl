@@ -1345,30 +1345,41 @@ release there:
    sign-in redirect URIs before signing in there, until the organization runs a
    test identity gateway.
 {{else -}}
-{{.Step}}. In the Google Cloud console, in the environment project, for {{.Label}}:
+{{.Step}}. In the Google Cloud console, for {{.Label}}:
 {{- if eq .ConsentAudience "External"}}
-   first the project's consent screen (APIs & Services > OAuth consent screen;
-   one per project, shared by every application's client in it), with the
-   audience **External**. This registration admits
+   the client is made in a Google Cloud project of the customer's own, or in
+   one the organization makes by hand for this application; bedrock makes
+   neither the project nor the client, and takes the client's ID and secret.
+   First that project's consent screen (APIs & Services > OAuth consent
+   screen; a project has one, so a client that needs Internal is made in
+   another project), with the audience **{{.ConsentAudience}}**. This registration admits
    {{.GoogleAdmits}}, and at an Internal consent screen
-   Google refuses an account outside the organization (its `org_internal`
-   error) before the application is reached. With the audience External,
-   whether the consent screen's publishing status is Testing or In production,
-   Google lets any Google account through a sign-in that asks only for the
-   person's name, email address and profile, as this registration's does; the
-   application then admits whom the registration admits. A registration in the
-   project that reads role groups asks Google for more, and while the consent
-   screen is in Testing Google lets through only the accounts listed on it as
-   test users (up to 100), so list that registration's people there as soon as
-   the audience is External (Google's help page "Manage App Audience" has the
-   rules of each status).
-   Then APIs & Services > Credentials >
+   Google refuses an account outside the project's own Google Cloud
+   organization (its `org_internal` error) before the application is reached.
+   With the audience External, whether the consent screen's publishing status
+   is Testing or In production, Google lets any Google account through a
+   sign-in that asks only for the person's name, email address and profile, as
+   this registration's does; the application then admits whom the registration
+   admits. Testing holds to the accounts listed on the consent screen as
+   test users (up to 100) only a sign-in that asks Google for more than those
+   three, which this registration's never does (Google's help page "Manage
+   App Audience" has the rules of each status).
 {{- else}}
-   first the project's consent screen, if the organization has not configured
-   it there yet (APIs & Services > OAuth consent screen, audience **Internal**,
-   so only the organization's own users sign in; one per project, shared by
-   every application's client in it). Then APIs & Services > Credentials >
+   the client is made by the customer whose Workspace this registration
+   admits, in a project of that customer's own Google Cloud organization (for
+   an application of the organization's own, the organization is that
+   customer); bedrock makes neither the project nor the client, and takes the
+   client's ID and secret. First that project's consent screen (APIs &
+   Services > OAuth consent screen; a project has one), with the audience
+   **{{.ConsentAudience}}**, so Google lets through only the accounts of that Google Cloud
+   organization.
+{{- with .Setting "HostedDomain"}}
+   Where the Workspace is a customer's, put its domain in `terraform.tfvars`
+   (`{{$m.Var "HOSTED_DOMAIN"}}`), which stands at the organization's own,
+   `{{$.P.HostedDomain}}`, until then.
 {{- end}}
+{{- end}}
+   Then APIs & Services > Credentials >
    Create credentials > OAuth client ID, type Web application, authorized
    redirect URI = output `{{.Var "REDIRECT_URL"}}`. Put the client ID in
    `terraform.tfvars` (`{{.Var "CLIENT_ID"}}`){{if .Slot}}, the Workspaces it admits,
@@ -1389,25 +1400,16 @@ release there:
    authorized redirect URIs before signing in there, until the organization
    runs a test identity gateway.
 {{- if .Groups}}
-   The role-groups read needs no step of its own: the sign-in reads a person's
-   groups through the Cloud Identity Groups API with their own sign-in token,
-   and 1-org enables that API in the environment project. Google charges a
-   call made with a person's token to the project that owns the OAuth client,
-   not to the one the application runs in, which is why the client belongs in
-   the environment project; a client created in any other project needs the
-   Cloud Identity API enabled there too, or every sign-in fails at the
-   callback (a 403 from Google, while the screen blames the application). The
-   groups themselves are made in the Workspace Admin console, each set so that
-   its members can view its member list (the infrastructure repository's
-   README, "The role groups"). If the role groups
+   The role-groups read needs the Cloud Identity API enabled in the project
+   that owns the client: the sign-in reads a person's groups through the Cloud
+   Identity Groups API with their own sign-in token, and Google charges a call
+   made with a person's token to the project that owns the OAuth client, not
+   to the one the application runs in. Without the API enabled there, every
+   sign-in fails at the callback (a 403 from Google, while the screen blames
+   the application). The groups themselves are made in the Workspace Admin
+   console, each set so that its members can view its member list (the
+   infrastructure repository's README, "The role groups"). If the role groups
    are nested, set `{{.Var "GROUP_LOOKUP"}} = "nested"` in `terraform.tfvars`.
-   Where the project's consent screen is External, because a registration
-   there admits Google accounts outside the organization, and its publishing
-   status is Testing, list each person who signs in here among its test users
-   first: this sign-in asks Google for the person's groups beside their name,
-   email address and profile, and in Testing Google lets through only the
-   listed test users (up to 100) at a sign-in that asks for more than those
-   three.
 {{- end}}
 {{end -}}
 {{end -}}

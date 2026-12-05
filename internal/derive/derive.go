@@ -384,8 +384,8 @@ func (r Role) Placed() bool {
 	}
 }
 
-// PerEnvironment reports a placed role whose value differs per environment (a
-// registration in the environment's project, the person who administers the environment
+// PerEnvironment reports a placed role whose value differs per environment (the client
+// a registration has for the environment, the person who administers the environment
 // first) rather than once per organization.
 func (r Role) PerEnvironment() bool {
 	return r == RoleClientID || r == RoleAdministrator

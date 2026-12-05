@@ -229,21 +229,42 @@ func TestMicrosoftHandStep(t *testing.T) {
 
 // TestGoogleHandStep renders the README's hand step for a Google registration under
 // every Workspace shape, over the harbor fixture's registration with its shape and its
-// slot setting varied: the audience of the project's consent screen the registration can
-// work behind, Internal for the organization's one Workspace and External where it admits
-// accounts outside the organization, with whom it admits and what Google lets through at
-// each publishing status; and, for a registration that reads role groups, the test users
-// an External consent screen in Testing needs. A shape the scan did not read never
-// reaches the README: the derivation refuses the registration (TestWorkspaceSlot).
+// slot setting varied: who makes the client and in which project, and the audience of
+// that project's consent screen, Internal in the customer's own Google Cloud
+// organization for one Workspace, External in a project of the customer's own or one the
+// organization makes by hand where the registration admits accounts outside it, with
+// whom it admits and what Google lets through at each publishing status; and, for a
+// registration that reads role groups, the API its client's project needs. A shape the
+// scan did not read never reaches the README: the derivation refuses the registration
+// (TestWorkspaceSlot).
 func TestGoogleHandStep(t *testing.T) {
 	t.Parallel()
 
 	const (
-		roleGroups = "list each person who signs in here among its test users"
-		external   = "audience **External**"
-		admits     = "This registration admits"
+		external     = "with the audience **External**"
+		// hostedDomain opens the hosted-domain sentence; the administered Workspaces'
+		// sentence puts a domain in its own variable.
+		hostedDomain = "put its domain in `terraform.tfvars`"
 	)
-	internal := []string{"if the organization has not configured", "audience **Internal**", "so only the organization's own users sign in"}
+	internal := []string{
+		"made by the customer whose Workspace this registration\n   admits, in a project of that customer's own Google Cloud organization",
+		"the organization is that\n   customer); bedrock makes neither the project nor the client",
+		"with the audience\n   **Internal**, so Google lets through only the accounts of that Google Cloud\n   organization.",
+	}
+	// every is what each case's step carries, and everyNot what none carries: no step
+	// places the client in the environment project, behind a consent screen its
+	// registrations share.
+	every := []string{"Then APIs & Services > Credentials >\n   Create credentials > OAuth client ID"}
+	everyNot := []string{
+		"in the environment project",
+		"one per project, shared by every application's client in it",
+		"if the organization has not configured",
+		"so only the organization's own users sign in",
+		"list each person who signs in here among its test users",
+		"list that registration's people there",
+		"1-org enables",
+		"which is why the client belongs",
+	}
 	tests := []struct {
 		name     string
 		shape    string
@@ -259,13 +280,33 @@ func TestGoogleHandStep(t *testing.T) {
 	}{
 		{
 			name: "one Workspace", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain,
-			want:    append(slices.Clone(internal), roleGroups),
-			wantNot: []string{external, admits},
+			want: append(slices.Clone(internal),
+				"put its domain in `terraform.tfvars`\n   (`staff_directory_hosted_domain`), which stands at the organization's own,\n   `impulseframework.com`, until then.",
+				"needs the Cloud Identity API enabled in the project\n   that owns the client",
+			),
+			wantNot: []string{"**External**", "This registration admits", "makes by hand"},
+		},
+		{
+			name: "one Workspace written in the code", shape: app.WorkspacesOne,
+			want:    internal,
+			wantNot: []string{hostedDomain},
+		},
+		{
+			name: "one Workspace reading no role groups", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain, noGroups: true,
+			want:    internal,
+			wantNot: []string{"needs the Cloud Identity API"},
 		},
 		{
 			name: "one Workspace and any Google account", shape: app.WorkspacesOne, accounts: true, slot: derive.FieldHostedDomain,
-			want:    []string{external, admits + "\n   any Google account, and at an Internal consent screen", "its `org_internal`", "asks only for the", "test users (up to 100)", "Then APIs & Services > Credentials >", "Create credentials > OAuth client ID"},
-			wantNot: []string{"audience **Internal**", "if the organization has not configured"},
+			want: []string{
+				"in a Google Cloud project of the customer's own, or in\n   one the organization makes by hand for this application",
+				"a client that needs Internal is made in\n   another project), with the audience **External**. This registration admits\n   any Google account, and at an Internal consent screen",
+				"outside the project's own Google Cloud\n   organization (its `org_internal` error)",
+				"asks only for the person's name, email address and profile",
+				"test users (up to 100) only a sign-in that asks Google for more than those",
+				"which this registration's never does",
+			},
+			wantNot: []string{"**Internal**", "made by the customer whose Workspace", hostedDomain},
 		},
 		{
 			name: "listed Workspaces", shape: app.WorkspacesListed, slot: derive.FieldWorkspaces,
@@ -286,11 +327,6 @@ func TestGoogleHandStep(t *testing.T) {
 		{
 			name: "any Google account alone", shape: app.WorkspacesAccounts, accounts: true,
 			want: []string{external, "any Google account, and at an Internal consent screen"},
-		},
-		{
-			name: "one Workspace reading no role groups", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain, noGroups: true,
-			want:    internal,
-			wantNot: []string{roleGroups},
 		},
 	}
 	for _, tt := range tests {
@@ -327,12 +363,12 @@ func TestGoogleHandStep(t *testing.T) {
 			if !ok {
 				t.Fatalf("the README renders no Google hand step:\n%s", readme)
 			}
-			for _, want := range tt.want {
+			for _, want := range append(slices.Clone(every), tt.want...) {
 				if !strings.Contains(step, want) {
 					t.Errorf("the step lacks %q:\n%s", want, step)
 				}
 			}
-			for _, wantNot := range tt.wantNot {
+			for _, wantNot := range append(slices.Clone(everyNot), tt.wantNot...) {
 				if strings.Contains(step, wantNot) {
 					t.Errorf("the step carries %q:\n%s", wantNot, step)
 				}

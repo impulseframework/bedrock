@@ -1206,11 +1206,19 @@ release there:
    `https://harbor-pr<N>.impulseframework.dev/portal/api/user/okta/callback`, to the client's
    sign-in redirect URIs before signing in there, until the organization runs a
    test identity gateway.
-3. In the Google Cloud console, in the environment project, for the staff auth's directory registration:
-   first the project's consent screen, if the organization has not configured
-   it there yet (APIs & Services > OAuth consent screen, audience **Internal**,
-   so only the organization's own users sign in; one per project, shared by
-   every application's client in it). Then APIs & Services > Credentials >
+3. In the Google Cloud console, for the staff auth's directory registration:
+   the client is made by the customer whose Workspace this registration
+   admits, in a project of that customer's own Google Cloud organization (for
+   an application of the organization's own, the organization is that
+   customer); bedrock makes neither the project nor the client, and takes the
+   client's ID and secret. First that project's consent screen (APIs &
+   Services > OAuth consent screen; a project has one), with the audience
+   **Internal**, so Google lets through only the accounts of that Google Cloud
+   organization.
+   Where the Workspace is a customer's, put its domain in `terraform.tfvars`
+   (`staff_directory_hosted_domain`), which stands at the organization's own,
+   `impulseframework.com`, until then.
+   Then APIs & Services > Credentials >
    Create credentials > OAuth client ID, type Web application, authorized
    redirect URI = output `staff_directory_redirect_url`. Put the client ID in
    `terraform.tfvars` (`staff_directory_client_id`), and add the client secret as version 1 of
@@ -1225,25 +1233,16 @@ release there:
    `https://harbor-pr<N>.impulseframework.dev/api/user/directory/callback`, to the client's
    authorized redirect URIs before signing in there, until the organization
    runs a test identity gateway.
-   The role-groups read needs no step of its own: the sign-in reads a person's
-   groups through the Cloud Identity Groups API with their own sign-in token,
-   and 1-org enables that API in the environment project. Google charges a
-   call made with a person's token to the project that owns the OAuth client,
-   not to the one the application runs in, which is why the client belongs in
-   the environment project; a client created in any other project needs the
-   Cloud Identity API enabled there too, or every sign-in fails at the
-   callback (a 403 from Google, while the screen blames the application). The
-   groups themselves are made in the Workspace Admin console, each set so that
-   its members can view its member list (the infrastructure repository's
-   README, "The role groups"). If the role groups
+   The role-groups read needs the Cloud Identity API enabled in the project
+   that owns the client: the sign-in reads a person's groups through the Cloud
+   Identity Groups API with their own sign-in token, and Google charges a call
+   made with a person's token to the project that owns the OAuth client, not
+   to the one the application runs in. Without the API enabled there, every
+   sign-in fails at the callback (a 403 from Google, while the screen blames
+   the application). The groups themselves are made in the Workspace Admin
+   console, each set so that its members can view its member list (the
+   infrastructure repository's README, "The role groups"). If the role groups
    are nested, set `staff_directory_group_lookup = "nested"` in `terraform.tfvars`.
-   Where the project's consent screen is External, because a registration
-   there admits Google accounts outside the organization, and its publishing
-   status is Testing, list each person who signs in here among its test users
-   first: this sign-in asks Google for the person's groups beside their name,
-   email address and profile, and in Testing Google lets through only the
-   listed test users (up to 100) at a sign-in that asks for more than those
-   three.
 4. In the Google Workspace Admin console, once for the organization: a mailbox the
    application sends its mail as (a no-reply address of the organization's domain),
    with 2-step verification turned on and an app password generated for it, and the
