@@ -1747,6 +1747,40 @@ func TestDeriveRefusesAdministratorPassword(t *testing.T) {
 	}
 }
 
+// TestDeriveRefusesUnreadWorkspaces derives a copy of the harbor fixture whose staff
+// registration names in its Workspaces field a method of the settings in place of the
+// slot function's result, which the scan does not read: the derivation, which bedrock
+// check and bedrock render both run, refuses the application.
+func TestDeriveRefusesUnreadWorkspaces(t *testing.T) {
+	t.Parallel()
+
+	const directoryFile = "pkg/auth/staff/directory.go"
+	dir := filepath.Join(t.TempDir(), "app")
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "harbor"))); err != nil {
+		t.Fatalf("os.CopyFS() error = %v", err)
+	}
+	file := filepath.Join(dir, directoryFile)
+	src, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unread := strings.Replace(string(src), "\t\tWorkspaces:   workspace,\n", "\t\tWorkspaces:   settings.Directory.workspaces(),\n", 1)
+	if unread == string(src) {
+		t.Fatalf("%s names no slot function's result in its Workspaces field", directoryFile)
+	}
+	if err := os.WriteFile(file, []byte(unread), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.Discover(dir)
+	if err != nil {
+		t.Fatalf("app.Discover() error = %v", err)
+	}
+	const want = "the staff auth's directory registration builds its Workspaces in a way bedrock does not read"
+	if _, err := Derive(a, testPlacement(t)); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("Derive() error = %v, want %q", err, want)
+	}
+}
+
 func TestPlacementRestore(t *testing.T) {
 	t.Parallel()
 

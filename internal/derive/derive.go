@@ -763,10 +763,10 @@ type Method struct {
 	PersonalAccounts bool
 	// Workspaces is the Workspace shape a Google registration builds, as the scan read
 	// it: app.WorkspacesOne, app.WorkspacesListed, app.WorkspacesAny or
-	// app.WorkspacesAccounts; empty for another kind, and for a Google slot the scan did
-	// not read. GoogleAccounts reports a Google registration admitting any Google
-	// account, alone or beside the Workspaces. The audience of the consent screen the
-	// hand step names follows the shape.
+	// app.WorkspacesAccounts; empty for another kind; a Google registration whose slot
+	// the scan did not read is refused (workspaceSlot). GoogleAccounts reports a Google
+	// registration admitting any Google account, alone or beside the Workspaces. The
+	// audience of the consent screen the hand step names follows the shape.
 	Workspaces     string
 	GoogleAccounts bool
 	// Variables are the registration's settings the data level reads from the

@@ -233,8 +233,8 @@ func TestMicrosoftHandStep(t *testing.T) {
 // work behind, Internal for the organization's one Workspace and External where it admits
 // accounts outside the organization, with whom it admits and what Google lets through at
 // each publishing status; and, for a registration that reads role groups, the test users
-// an External consent screen in Testing needs. A shape the scan did not read renders the
-// Internal text.
+// an External consent screen in Testing needs. A shape the scan did not read never
+// reaches the README: the derivation refuses the registration (TestWorkspaceSlot).
 func TestGoogleHandStep(t *testing.T) {
 	t.Parallel()
 
@@ -286,11 +286,6 @@ func TestGoogleHandStep(t *testing.T) {
 		{
 			name: "any Google account alone", shape: app.WorkspacesAccounts, accounts: true,
 			want: []string{external, "any Google account, and at an Internal consent screen"},
-		},
-		{
-			name: "a shape the scan did not read", slot: derive.FieldHostedDomain,
-			want:    append(slices.Clone(internal), roleGroups),
-			wantNot: []string{external, admits},
 		},
 		{
 			name: "one Workspace reading no role groups", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain, noGroups: true,

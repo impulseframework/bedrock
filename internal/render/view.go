@@ -1348,11 +1348,12 @@ const (
 // ConsentAudience is the audience of the project's consent screen that a Google
 // registration's hand step names: Internal for one Workspace and nothing else, External
 // for listed Workspaces, any Workspace or any Google account, alone or beside
-// Workspaces, and empty for another kind and for a Google registration whose shape the
-// scan did not read. Google refuses an account outside the organization at an Internal
-// consent screen, before the application is reached, so a registration admitting any
-// such account needs External. One Workspace is taken to be the organization's own,
-// whose domain the placement gives the hosted domain.
+// Workspaces, and empty for another kind; the derivation refused a Google registration
+// whose shape the scan did not read, so every Google method here has one. Google refuses
+// an account outside the organization at an Internal consent screen, before the
+// application is reached, so a registration admitting any such account needs External.
+// One Workspace is taken to be the organization's own, whose domain the placement gives
+// the hosted domain.
 func (m *methodView) ConsentAudience() string {
 	if m.Kind != app.MethodGoogle {
 		return ""

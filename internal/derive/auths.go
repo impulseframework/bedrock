@@ -164,6 +164,9 @@ func (m *Model) auth(a *app.App, cfg *config, profile *app.Profile, pkg *app.Aut
 			if err := method.tenantSlot(registration); err != nil {
 				return Auth{}, err
 			}
+			if err := method.workspaceSlot(registration); err != nil {
+				return Auth{}, err
+			}
 			if err := method.routes(outlets); err != nil {
 				return Auth{}, err
 			}
@@ -323,6 +326,24 @@ func (m *Method) tenantSlot(registration *app.Method) error {
 	}
 	if v := m.Variable(FieldTenants); v != nil && m.Tenants != app.TenantsListed {
 		return errors.Newf("%s:%d: the %s auth's %s registration admits %s and declares %s: a tenants setting lists the tenants a registration admits (azure.Tenants of named tenants); list the tenants it names, or drop the setting", registration.File, registration.Line, m.Auth, m.Name, tenantsProse(m.Tenants, m.PersonalAccounts), v.Name)
+	}
+
+	return nil
+}
+
+// workspaceSlot refuses a Google registration whose Workspace shape the scan did not
+// read, naming the registration: bedrock reads whom a registration admits from the
+// google building blocks in the slot function impulse add method writes, or in the
+// configuration's Workspaces field where the registering function builds them in place,
+// and from nowhere else, since who makes the client, the project it is made in and the
+// consent screen's audience in the hand step all follow it. A registration's settings
+// are not held to the shape.
+func (m *Method) workspaceSlot(registration *app.Method) error {
+	if m.Kind != app.MethodGoogle {
+		return nil
+	}
+	if m.Workspaces == "" {
+		return errors.Newf("%s:%d: the %s auth's %s registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := %s(settings)), from google.Workspace, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field", registration.File, registration.Line, m.Auth, m.Name, slotFunctionName(m.Name))
 	}
 
 	return nil

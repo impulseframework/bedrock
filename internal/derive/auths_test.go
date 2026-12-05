@@ -450,9 +450,9 @@ func TestProviderIssuerRole(t *testing.T) {
 
 // TestTenantSlot holds a Microsoft registration to a read tenant shape and its settings
 // to that shape: a tenant id setting goes with one tenant, a tenants setting with listed
-// tenants, a shape the scan did not read is refused, and either setting beside another shape is refused naming the registration's file and
-// line. A shape the scan did not read is held to nothing, and so is a shape declaring
-// neither setting.
+// tenants, and a shape the scan did not read, or either setting beside another shape, is
+// refused naming the registration's file and line. A shape declaring neither setting is
+// held to nothing.
 func TestTenantSlot(t *testing.T) {
 	t.Parallel()
 
@@ -530,10 +530,69 @@ func TestTenantSlot(t *testing.T) {
 	}
 }
 
+// TestWorkspaceSlot refuses a Google registration whose Workspace shape the scan did not
+// read, naming the registration's file and line and its slot function, and holds every
+// read shape, and every method that is not Google's, to nothing.
+func TestWorkspaceSlot(t *testing.T) {
+	t.Parallel()
+
+	registration := &app.Method{File: "pkg/auth/staff/directory.go", Line: 75, Kind: app.MethodGoogle, Name: "directory"}
+	tests := []struct {
+		name       string
+		kind       string
+		method     string
+		workspaces string
+		accounts   bool
+		wantErr    string
+	}{
+		{name: "one Workspace", kind: app.MethodGoogle, workspaces: app.WorkspacesOne},
+		{name: "listed Workspaces", kind: app.MethodGoogle, workspaces: app.WorkspacesListed},
+		{name: "any Workspace", kind: app.MethodGoogle, workspaces: app.WorkspacesAny},
+		{name: "any Workspace and any Google account", kind: app.MethodGoogle, workspaces: app.WorkspacesAny, accounts: true},
+		{name: "any Google account alone", kind: app.MethodGoogle, workspaces: app.WorkspacesAccounts, accounts: true},
+		{
+			name:    "a shape the scan did not read is refused",
+			kind:    app.MethodGoogle,
+			wantErr: "pkg/auth/staff/directory.go:75: the staff auth's directory registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := directorySlot(settings)), from google.Workspace, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field",
+		},
+		{
+			name:    "the refusal names the registration's slot function",
+			kind:    app.MethodGoogle,
+			method:  "staff-google",
+			wantErr: "the staff auth's staff-google registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := staffGoogleSlot(settings))",
+		},
+		{name: "a Microsoft registration", kind: app.MethodAzure},
+		{name: "an identity provider's registration", kind: app.MethodOIDC},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			name := tt.method
+			if name == "" {
+				name = "directory"
+			}
+			method := Method{Auth: "staff", Name: name, Kind: tt.kind, Authority: app.AuthorityApplication, Workspaces: tt.workspaces, GoogleAccounts: tt.accounts}
+			err := method.workspaceSlot(registration)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("workspaceSlot() error = %v, wantErr %q", err, tt.wantErr)
+				}
+
+				return
+			}
+			if err != nil {
+				t.Fatalf("workspaceSlot() error = %v", err)
+			}
+		})
+	}
+}
+
 // TestRegisteredMethod copies whom a registration admits, as the scan read it, onto the
 // Method: a Microsoft registration's tenant shape and personal accounts, a Google
 // registration's Workspace shape and any Google account, and nothing for a Google
-// registration whose shape the scan did not read, which is not refused.
+// registration whose shape the scan did not read, which the derivation then refuses
+// (workspaceSlot).
 func TestRegisteredMethod(t *testing.T) {
 	t.Parallel()
 
