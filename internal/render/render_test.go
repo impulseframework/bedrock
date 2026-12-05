@@ -265,7 +265,7 @@ func TestGoogleHandStep(t *testing.T) {
 	t.Parallel()
 
 	const (
-		external     = "with the audience **External**"
+		external = "with the audience **External**"
 		// hostedDomain opens the hosted-domain sentence; the administered Workspaces'
 		// sentence puts a domain in its own variable.
 		hostedDomain = "put its domain in `terraform.tfvars`"
