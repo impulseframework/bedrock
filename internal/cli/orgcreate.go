@@ -203,8 +203,8 @@ organization node and Billing Account Administrator on this organization's billi
 (%s), which %s is billed to, since the bootstrap, and it grants the new
 organization's boot and org identities Billing Account User itself and makes its spend
 budget (%d a month in the account's currency, monthlyBudget) on its folder, which the apply
-keeps. After the merge, for the new organization: its consent screen and role groups follow
-as its README says.
+keeps. After the merge, for the new organization: its role groups follow as its README
+says.
 `, h.Prefix, root.CreatingIdentity(), h.Prefix, h.Projects["boot"], root.BillingAccount, h.Prefix, h.StateBucket, h.MonthlyBudget, h.AppsDomain, h.GithubOrganization, h.SourceRepo, root.BillingAccount, h.Prefix, h.MonthlyBudget)
 
 	return b.String()

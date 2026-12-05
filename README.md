@@ -2833,8 +2833,8 @@ it goes on from the push, reading what the creation made at the commit it record
 the branch has taken since, takes off what the withdrawal left, records the marker and opens
 the hand-off. No grant is given by hand in between. A created organization is left alone.
 `org plan` says on
-the pull request what its merge creates. Left by hand, after the creation: the consent
-screens and the role groups as the hosting README says; its spend budget the creation made
+the pull request what its merge creates. Left by hand, after the creation: the role groups
+as the hosting README says; its spend budget the creation made
 on its folder from its record (`monthlyBudget`), and the root organization's apply keeps it
 beside its own on the whole billing account, with the billing export's dataset in the root
 project (the root `README.md`, "Spend budgets and the billing export"). `org check` in any organization
@@ -2991,13 +2991,11 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    <prefix>` again, and the pull request. The merge creates the organization, repository
    and all, budget included, and opens the hand-off pull request, whose merge records
    its folder.
-7. In each environment project's Google Cloud console: the consent screen, with the
-   audience Internal, before the first application's OAuth client is made there.
-8. In the Workspace Admin console, for each application before its first sign-in: its
+7. In the Workspace Admin console, for each application before its first sign-in: its
    role groups, `<group prefix><role>@<domain>`, each set so that its members can view
    its member list, since the sign-in reads a person's groups with the person's own
    token and Google leaves out a group whose member list the person may not view.
-9. After the first apply of 2-net: `bedrock domain check`.
+8. After the first apply of 2-net: `bedrock domain check`.
 
 The organization's placement names its GitHub Bot Account (`githubBotAccount`):
 the login of a GitHub user that belongs to the GitHub organization as an owner and acts for

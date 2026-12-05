@@ -378,7 +378,9 @@ variable "required_apis" {
       "cloudbuild.googleapis.com",
       # The sign-in reads a login's role groups through the Cloud Identity
       # Groups API with the person's own token, and the API is consumed in the
-      # project that owns the OAuth client: the environment project.
+      # project that owns the OAuth client: enabled here for a client made in
+      # an environment project, and by hand in any other project a client is
+      # made in.
       "cloudidentity.googleapis.com",
       "cloudresourcemanager.googleapis.com",
       "cloudscheduler.googleapis.com",
