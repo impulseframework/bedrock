@@ -149,6 +149,11 @@ func TestMicrosoftHandStep(t *testing.T) {
 		// registration open to accounts outside the tenant it is made in.
 		customer = "made by the customer whose tenant"
 		open     = "the app registration is made in the customer's own tenant, or by the\n   organization in a tenant of its own for this application, and it is open\n   to accounts outside the tenant it is made in;"
+		// pullRequests is every case's pull-request sentence, and sameRegistration words
+		// it does not have: a pull request signs in through an app registration made for
+		// the first environment, where one is made.
+		pullRequests     = "Where an app registration is made for tst, each pull request's\n   environment signs in through it too: add its callback,"
+		sameRegistration = "signs in through the same"
 	)
 	tests := []struct {
 		name     string
@@ -232,12 +237,12 @@ func TestMicrosoftHandStep(t *testing.T) {
 			if !ok {
 				t.Fatalf("the README renders no Microsoft hand step:\n%s", readme)
 			}
-			for _, want := range tt.want {
+			for _, want := range append([]string{pullRequests}, tt.want...) {
 				if !strings.Contains(step, want) {
 					t.Errorf("the step lacks %q:\n%s", want, step)
 				}
 			}
-			for _, wantNot := range tt.wantNot {
+			for _, wantNot := range append([]string{sameRegistration}, tt.wantNot...) {
 				if strings.Contains(step, wantNot) {
 					t.Errorf("the step carries %q:\n%s", wantNot, step)
 				}
@@ -273,7 +278,10 @@ func TestGoogleHandStep(t *testing.T) {
 	// every is what each case's step carries, and everyNot what none carries: no step
 	// places the client in the environment project, behind a consent screen its
 	// registrations share.
-	every := []string{"Then APIs & Services > Credentials >\n   Create credentials > OAuth client ID"}
+	every := []string{
+		"Then APIs & Services > Credentials >\n   Create credentials > OAuth client ID",
+		"Where a client is made for tst, each pull request's environment\n   signs in through it too: add its callback,",
+	}
 	everyNot := []string{
 		"in the environment project",
 		"one per project, shared by every application's client in it",
@@ -283,6 +291,7 @@ func TestGoogleHandStep(t *testing.T) {
 		"list that registration's people there",
 		"1-org enables",
 		"which is why the client belongs",
+		"signs in through the same",
 	}
 	tests := []struct {
 		name     string
@@ -415,15 +424,20 @@ func TestIdentityProviderHandStep(t *testing.T) {
 		"once for the organization",
 		"add the client secret as version 1 of\n   `imp-<env>-gbl-harbor-members-okta-client-secret`",
 		"`https://harbor-pr<N>.impulseframework.dev/portal/api/user/okta/callback`",
+		"Where a client is made for tst, each pull request's environment\n   signs in through it too: add its callback,",
+		"sign-in redirect URIs before signing in there.",
 	}
+	// sameClient is what the pull-request sentence does not say: a pull request signs in
+	// through a client made for the first environment, where one is made.
+	const sameClient = "signs in through the same"
 	tests := []struct {
 		name      string
 		authority string
 		want      []string
 		wantNot   []string
 	}{
-		{name: "the application's authority", authority: app.AuthorityApplication, want: common, wantNot: []string{rolesClaim, "front-channel logout"}},
-		{name: "the provider's authority", authority: app.AuthorityDirectory, want: append(slices.Clone(common), rolesClaim)},
+		{name: "the application's authority", authority: app.AuthorityApplication, want: common, wantNot: []string{rolesClaim, "front-channel logout", sameClient}},
+		{name: "the provider's authority", authority: app.AuthorityDirectory, want: append(slices.Clone(common), rolesClaim), wantNot: []string{sameClient}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -457,6 +471,65 @@ func TestIdentityProviderHandStep(t *testing.T) {
 			for _, wantNot := range tt.wantNot {
 				if strings.Contains(step, wantNot) {
 					t.Errorf("the step carries %q:\n%s", wantNot, step)
+				}
+			}
+		})
+	}
+}
+
+// TestFirstEnvironmentSignIn renders the README's "Hand steps" section of an application
+// with directory methods and of one without: the first opens with the paragraph that
+// says bedrock makes no sign-in client, that the first environment and its pull requests
+// sign in through the persona provider and need no client, what still goes in before the
+// first release there, and that every environment after it takes a client of its own;
+// the second opens, as it always has, with the steps' first sentence.
+func TestFirstEnvironmentSignIn(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		fixture   string
+		placement string
+		want      []string
+		wantNot   []string
+	}{
+		{
+			name: "harbor, three directory methods", fixture: "harbor", placement: "placement.json",
+			want: []string{
+				"## Hand steps\n\nbedrock makes no sign-in client and no project to hold one",
+				"where. tst and its pull requests sign in through the persona provider",
+				"(`impulse add method <auth> persona`, with the `persona` block of `placement.json`)",
+				"needs no client there: the stack applies with the registration's client ID empty",
+				"release runs in tst with no client secret pinned",
+				"own sign-in does not work there until it has a client. One is made for\ntst only to test that sign-in itself: whoever tests it makes the client,",
+				"names a directory, not a client, and goes in before the first release in\ntst all the same. Every environment after tst, production\nand any before it, takes a client of its own.",
+				"takes a client of its own.\n\nPer environment, after the first apply.",
+			},
+			wantNot: []string{"identity gateway"},
+		},
+		{
+			name: "beacon, no directory method", fixture: "beacon", placement: "placement-beacon.json",
+			want:    []string{"## Hand steps\n\nPer environment, after the first apply."},
+			wantNot: []string{"bedrock makes no sign-in client", "needs no client there"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			files, err := Render(deriveFixture(t, tt.fixture, tt.placement))
+			if err != nil {
+				t.Fatalf("Render() error = %v", err)
+			}
+			readme := stackReadme(files)
+			for _, want := range tt.want {
+				if !strings.Contains(readme, want) {
+					t.Errorf("the README lacks %q", want)
+				}
+			}
+			for _, wantNot := range tt.wantNot {
+				if strings.Contains(readme, wantNot) {
+					t.Errorf("the README carries %q", wantNot)
 				}
 			}
 		})

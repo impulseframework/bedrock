@@ -1160,6 +1160,21 @@ pull request's.
 
 ## Hand steps
 
+bedrock makes no sign-in client and no project to hold one: it takes each client's
+ID and secret, and each registration's step below says who makes its client and
+where. tst and its pull requests sign in through the persona provider
+(`impulse add method <auth> persona`, with the `persona` block of `placement.json`),
+the organization's staff and a customer's people alike, so a registration below
+needs no client there: the stack applies with the registration's client ID empty, a
+release runs in tst with no client secret pinned, and the registration's
+own sign-in does not work there until it has a client. One is made for
+tst only to test that sign-in itself: whoever tests it makes the client,
+set up as the step says, and its ID and secret go in the same way. What a step sets
+once for the organization (a tenant, the Workspaces, an identity provider's issuer)
+names a directory, not a client, and goes in before the first release in
+tst all the same. Every environment after tst, production
+and any before it, takes a client of its own.
+
 Per environment, after the first apply. The steps that say so come before the first
 release there:
 
@@ -1185,11 +1200,10 @@ release there:
    `members_directory_administered_tenants` (comma-separated, once for the
    organization): its sign-ins then carry the tenant's second factor and are
    asked for no sign-in code, where every other sign-in is asked for the code.
-   In tst, each pull request's environment signs in through the same
-   registration: add its callback,
+   Where an app registration is made for tst, each pull request's
+   environment signs in through it too: add its callback,
    `https://harbor-pr<N>.impulseframework.dev/portal/api/user/directory/callback`, to the
-   registration's redirect URIs before signing in there, until the organization
-   runs a test identity gateway.
+   registration's redirect URIs before signing in there.
 2. At the identity provider, for the members auth's okta registration: one client per
    environment at the organization's own OpenID Connect provider (an Okta, a
    Keycloak, or Google used as a plain OpenID Connect provider), a confidential
@@ -1205,11 +1219,10 @@ release there:
    people no link made so far knows; the session library refuses a missing or
    malformed one at construction, so the first release in an environment waits
    on it.
-   In tst, each pull request's environment signs in through the same
-   client: add its callback,
+   Where a client is made for tst, each pull request's environment
+   signs in through it too: add its callback,
    `https://harbor-pr<N>.impulseframework.dev/portal/api/user/okta/callback`, to the client's
-   sign-in redirect URIs before signing in there, until the organization runs a
-   test identity gateway.
+   sign-in redirect URIs before signing in there.
 3. In the Google Cloud console, for the staff auth's directory registration:
    the client is made by the customer whose Workspace this registration
    admits, in a project of that customer's own Google Cloud organization (for
@@ -1232,11 +1245,10 @@ release there:
    (comma-separated, once for the organization): its sign-ins then carry the
    Workspace's second factor and are asked for no sign-in code, where every
    other sign-in is asked for the code.
-   In tst, each pull request's environment signs in through the same
-   client: add its callback,
+   Where a client is made for tst, each pull request's environment
+   signs in through it too: add its callback,
    `https://harbor-pr<N>.impulseframework.dev/api/user/directory/callback`, to the client's
-   authorized redirect URIs before signing in there, until the organization
-   runs a test identity gateway.
+   authorized redirect URIs before signing in there.
    The role-groups read needs the Cloud Identity API enabled in the project
    that owns the client: the sign-in reads a person's groups through the Cloud
    Identity Groups API with their own sign-in token, and Google charges a call
