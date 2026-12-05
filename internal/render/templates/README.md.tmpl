@@ -1287,10 +1287,20 @@ release there:
 {{range .Methods -}}
 {{$m := . -}}
 {{if .Microsoft -}}
-{{.Step}}. In the Microsoft Entra admin center, for {{.Label}}: one app
-   registration per environment (Identity > Applications > App registrations >
-   New registration), supported account types
-   **{{.AccountType.Label}}**{{if .OneTenant}}, the entry naming your tenant{{end}}
+{{.Step}}. In the Microsoft Entra admin center, for {{.Label}}:
+{{- if .OneTenant}}
+   the app registration is made by the customer whose tenant this
+   registration admits, in that tenant (for an application of the
+   organization's own, the organization is that customer);
+{{- else}}
+   the app registration is made in the customer's own tenant, or by the
+   organization in a tenant of its own for this application, and it is open
+   to accounts outside the tenant it is made in;
+{{- end}}
+   bedrock makes no app registration, and takes its client ID and secret. One
+   app registration per environment (Identity > Applications > App
+   registrations > New registration), supported account types
+   **{{.AccountType.Label}}**{{if .OneTenant}}, the entry naming that tenant{{end}}
    ("{{.AccountType.Former}}" in the admin center's earlier wording), platform
    Web with the redirect URI = output `{{.Var "REDIRECT_URL"}}` and the
    front-channel logout URL = output `{{.Var "LOGOUT_URL"}}`; then Certificates &

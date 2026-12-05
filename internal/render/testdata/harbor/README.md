@@ -1163,10 +1163,14 @@ pull request's.
 Per environment, after the first apply. The steps that say so come before the first
 release there:
 
-1. In the Microsoft Entra admin center, for the members auth's directory registration: one app
-   registration per environment (Identity > Applications > App registrations >
-   New registration), supported account types
-   **Single tenant only**, the entry naming your tenant
+1. In the Microsoft Entra admin center, for the members auth's directory registration:
+   the app registration is made by the customer whose tenant this
+   registration admits, in that tenant (for an application of the
+   organization's own, the organization is that customer);
+   bedrock makes no app registration, and takes its client ID and secret. One
+   app registration per environment (Identity > Applications > App
+   registrations > New registration), supported account types
+   **Single tenant only**, the entry naming that tenant
    ("Accounts in this organizational directory only" in the admin center's earlier wording), platform
    Web with the redirect URI = output `members_directory_redirect_url` and the
    front-channel logout URL = output `members_directory_logout_url`; then Certificates &

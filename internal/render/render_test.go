@@ -132,14 +132,24 @@ func TestRenderGolden(t *testing.T) {
 
 // TestMicrosoftHandStep renders the README's hand step for a Microsoft registration
 // under every tenant shape, over the harbor fixture's registration with its shape and
-// its slot setting varied: the supported account type the Entra admin center offers
-// for the shape, in the admin center's words, and the consent another tenant gives a
-// registration admitting tenants beyond its own. A shape the scan did not read never
-// reaches the README: the derivation refuses the registration (TestTenantSlot).
+// its slot setting varied: who makes the app registration and in which tenant, the
+// customer in its own tenant for one tenant, the customer's own tenant or one the
+// organization keeps for the application where it is open to accounts outside it; the
+// supported account type the Entra admin center offers for the shape, in the admin
+// center's words; and the consent another tenant gives a registration admitting tenants
+// beyond its own. A shape the scan did not read never reaches the README: the
+// derivation refuses the registration (TestTenantSlot).
 func TestMicrosoftHandStep(t *testing.T) {
 	t.Parallel()
 
-	const consent = "Another tenant admits the registration once its administrator consents at"
+	const (
+		consent = "Another tenant admits the registration once its administrator consents at"
+		bedrock = "bedrock makes no app registration, and takes its client ID and secret."
+		// customer is the one-tenant registration's maker, and open the maker of a
+		// registration open to accounts outside the tenant it is made in.
+		customer = "made by the customer whose tenant"
+		open     = "the app registration is made in the customer's own tenant, or by the\n   organization in a tenant of its own for this application, and it is open\n   to accounts outside the tenant it is made in;"
+	)
 	tests := []struct {
 		name     string
 		tenants  string
@@ -152,35 +162,44 @@ func TestMicrosoftHandStep(t *testing.T) {
 	}{
 		{
 			name: "one tenant", tenants: app.TenantsOne, slot: derive.FieldTenantID,
-			want:    []string{"**Single tenant only**, the entry naming your tenant", `("Accounts in this organizational directory only" in the admin center's`, "the directory (tenant) ID in\n   `members_directory_tenant_id`"},
-			wantNot: []string{consent},
+			want: []string{
+				"the app registration is made by the customer whose tenant this\n   registration admits, in that tenant",
+				"the organization is that customer);\n   " + bedrock,
+				"**Single tenant only**, the entry naming that tenant",
+				`("Accounts in this organizational directory only" in the admin center's`,
+				"the directory (tenant) ID in\n   `members_directory_tenant_id`",
+			},
+			wantNot: []string{consent, "in the customer's own tenant, or by the", "open\n   to accounts outside"},
 		},
 		{
 			name: "listed tenants", tenants: app.TenantsListed, slot: derive.FieldTenants,
-			want:    []string{"**Multiple Entra ID tenants**", `("Accounts in any organizational directory (Multitenant)" in the admin center's`, "the tenants it admits, named, in `members_directory_tenants`", consent, "`https://login.microsoftonline.com/<that tenant's id>/adminconsent?client_id=<the client id>`"},
-			wantNot: []string{"naming your tenant"},
+			want:    []string{open, bedrock, "**Multiple Entra ID tenants**", `("Accounts in any organizational directory (Multitenant)" in the admin center's`, "the tenants it admits, named, in `members_directory_tenants`", consent, "`https://login.microsoftonline.com/<that tenant's id>/adminconsent?client_id=<the client id>`"},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "any tenant", tenants: app.TenantsAny,
-			want: []string{"**Multiple Entra ID tenants**", consent, "(`members_directory_client_id`), and add the client secret"},
+			want:    []string{open, bedrock, "**Multiple Entra ID tenants**", consent, "(`members_directory_client_id`), and add the client secret"},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "any tenant and personal accounts", tenants: app.TenantsAny, personal: true,
-			want: []string{"**Any Entra ID Tenant + Personal Microsoft accounts**", `("Accounts in any organizational directory and personal Microsoft accounts" in`, consent},
+			want:    []string{open, bedrock, "**Any Entra ID Tenant + Personal Microsoft accounts**", `("Accounts in any organizational directory and personal Microsoft accounts" in`, consent},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "one tenant and personal accounts", tenants: app.TenantsOne, personal: true, slot: derive.FieldTenantID,
-			want:    []string{"**Any Entra ID Tenant + Personal Microsoft accounts**", "the directory (tenant) ID in"},
-			wantNot: []string{consent, "naming your tenant"},
+			want:    []string{open, bedrock, "**Any Entra ID Tenant + Personal Microsoft accounts**", "the directory (tenant) ID in"},
+			wantNot: []string{consent, customer, "naming that tenant"},
 		},
 		{
 			name: "listed tenants and personal accounts", tenants: app.TenantsListed, personal: true, slot: derive.FieldTenants,
-			want: []string{"**Any Entra ID Tenant + Personal Microsoft accounts**", "the tenants it admits, named, in", consent},
+			want:    []string{open, bedrock, "**Any Entra ID Tenant + Personal Microsoft accounts**", "the tenants it admits, named, in", consent},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "personal accounts alone", tenants: app.TenantsPersonal, personal: true,
-			want:    []string{"**Personal accounts only**", `("Personal Microsoft accounts only" in the admin center's`},
-			wantNot: []string{consent},
+			want:    []string{open, bedrock, "**Personal accounts only**", `("Personal Microsoft accounts only" in the admin center's`},
+			wantNot: []string{consent, customer, "naming that tenant"},
 		},
 	}
 	for _, tt := range tests {
