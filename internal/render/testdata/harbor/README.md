@@ -1167,13 +1167,13 @@ where. tst and its pull requests sign in through the persona provider
 the organization's staff and a customer's people alike, so a registration below
 needs no client there: the stack applies with the registration's client ID empty, a
 release runs in tst with no client secret pinned, and the registration's
-own sign-in does not work there until it has a client. One is made for
-tst only to test that sign-in itself: whoever tests it makes the client,
-set up as the step says, and its ID and secret go in the same way. What a step sets
-once for the organization (a tenant, the Workspaces, an identity provider's issuer)
-names a directory, not a client, and goes in before the first release in
-tst all the same. Every environment after tst, production
-and any before it, takes a client of its own.
+own sign-in is left off the login page there, with no button and no route, until it
+has a client. One is made for tst only to test that sign-in itself:
+whoever tests it makes the client, set up as the step says, and its ID and secret go
+in the same way. What a step sets once for the organization (a tenant, the
+Workspaces, an identity provider's issuer) names a directory, not a client, and goes
+in before the first release in tst all the same. Every environment
+after tst, production and any before it, takes a client of its own.
 
 Per environment, after the first apply. The steps that say so come before the first
 release there:
