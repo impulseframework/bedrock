@@ -1434,10 +1434,13 @@ release there:
    made with a person's token to the project that owns the OAuth client, not
    to the one the application runs in. Without the API enabled there, every
    sign-in fails at the callback (a 403 from Google, while the screen blames
-   the application). The groups themselves are made in the Workspace Admin
-   console, each set so that its members can view its member list (the
-   infrastructure repository's README, "The role groups"). If the role groups
-   are nested, set `{{.Var "GROUP_LOOKUP"}} = "nested"` in `terraform.tfvars`.
+   the application). The groups themselves are made in the Workspace whose
+   people they hold, by the customer who makes the client, in that customer's
+   own Admin console (for an application of the organization's own, the
+   organization is that customer), each set so that its members can view its
+   member list (the infrastructure repository's README, "The role groups"). If
+   the role groups are nested, set `{{.Var "GROUP_LOOKUP"}} = "nested"` in
+   `terraform.tfvars`.
 {{- end}}
 {{end -}}
 {{end -}}

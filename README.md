@@ -2991,10 +2991,12 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    <prefix>` again, and the pull request. The merge creates the organization, repository
    and all, budget included, and opens the hand-off pull request, whose merge records
    its folder.
-7. In the Workspace Admin console, for each application before its first sign-in: its
-   role groups, `<group prefix><role>@<domain>`, each set so that its members can view
-   its member list, since the sign-in reads a person's groups with the person's own
-   token and Google leaves out a group whose member list the person may not view.
+7. In the Admin console of the Workspace whose people they hold, for each application
+   before its first sign-in: its role groups, `<group prefix><role>@<domain>`, made by
+   the organization in its own Workspace for its own people and by a customer in the
+   customer's own for theirs, each set so that its members can view its member list,
+   since the sign-in reads a person's groups with the person's own token and Google
+   leaves out a group whose member list the person may not view.
 8. After the first apply of 2-net: `bedrock domain check`.
 
 The organization's placement names its GitHub Bot Account (`githubBotAccount`):

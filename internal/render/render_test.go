@@ -292,6 +292,7 @@ func TestGoogleHandStep(t *testing.T) {
 		"1-org enables",
 		"which is why the client belongs",
 		"signs in through the same",
+		"made in the Workspace Admin",
 	}
 	tests := []struct {
 		name     string
@@ -311,6 +312,7 @@ func TestGoogleHandStep(t *testing.T) {
 			want: append(slices.Clone(internal),
 				"put its domain in `terraform.tfvars`\n   (`staff_directory_hosted_domain`), which stands at the organization's own,\n   `impulseframework.com`, until then.",
 				"needs the Cloud Identity API enabled in the project\n   that owns the client",
+				"The groups themselves are made in the Workspace whose\n   people they hold, by the customer who makes the client, in that customer's\n   own Admin console (for an application of the organization's own, the\n   organization is that customer), each set so that its members can view its\n   member list (the infrastructure repository's README, \"The role groups\").",
 			),
 			wantNot: []string{"**External**", "This registration admits", "makes by hand"},
 		},
@@ -322,7 +324,7 @@ func TestGoogleHandStep(t *testing.T) {
 		{
 			name: "one Workspace reading no role groups", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain, noGroups: true,
 			want:    internal,
-			wantNot: []string{"needs the Cloud Identity API"},
+			wantNot: []string{"needs the Cloud Identity API", "The groups themselves"},
 		},
 		{
 			name: "one Workspace and any Google account", shape: app.WorkspacesOne, accounts: true, slot: derive.FieldHostedDomain,

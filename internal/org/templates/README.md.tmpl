@@ -201,11 +201,18 @@ What is done by hand, each where it happens:
    release waits for an approval, and its members ask for its entitlements
    (`2-env/README.md`, "The team group"). Every render names them, and `2-env`
    grants to them, so they exist before the creation.
-2. **The role groups.** In the Workspace Admin console, for each application
-   before its first sign-in: one group per role its sign-in grants, named
-   `<group prefix><role>@{{.OrganizationDomain}}`, where the group prefix is the
-   application's own (its stack's `<sign-in>_oidc_group_prefix` variable,
-   under "Inputs" in its infrastructure README). When the group is
+2. **The role groups.** In the Admin console of the Workspace whose people
+   they hold, for each application before its first sign-in: one group per
+   role its sign-in grants. For an application that signs in this
+   organization's own people, the organization makes them in its own, named
+   `<group prefix><role>@{{.OrganizationDomain}}`; for one that signs in a
+   customer's Workspace, the customer makes them in the customer's own, named
+   the same at a domain of that Workspace, as the customer makes the sign-in's
+   client and enables the Cloud Identity API in their own Google (the
+   application's infrastructure README, "Hand steps"). A group is never made
+   in one Workspace for another's people. The group prefix is the
+   application's own (its stack's `<auth>_<registration>_group_prefix`
+   variable, under "Inputs" in its infrastructure README). When the group is
    created, set "Who can view members" so that the group's members can: the
    sign-in reads a person's groups with the person's own token, and Google
    leaves out a group whose member list the person may not view, so that

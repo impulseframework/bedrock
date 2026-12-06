@@ -190,10 +190,12 @@ happens:
      in placement.json (teamGroups: a group's address each; production's is not the first
      environment's), whose members approve the environment's releases and ask for its
      entitlements; nothing else names a person. For each application, before its first
-     sign-in, its role groups (<group prefix><role>@%s), each created with "Who can view
-     members" set so that its members can: the sign-in reads a person's groups with the
-     person's own token, and Google leaves out a group whose member list the person may not
-     view.
+     sign-in, its role groups, each in the Workspace whose people it holds: here
+     (<group prefix><role>@%s) for this organization's own people, and in a customer's own
+     Admin console, made by the customer, for a customer's people. Each is created with
+     "Who can view members" set so that its members can: the sign-in reads a person's
+     groups with the person's own token, and Google leaves out a group whose member list
+     the person may not view.
      On GitHub, nothing: the organization %s, its Bot Account (%s), the release, deployer
      and infrastructure apps with their keys and the Cloud Build authorization are the root
      organization's, recorded in its placement.json, and this placement names the same

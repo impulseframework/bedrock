@@ -1259,10 +1259,13 @@ release there:
    made with a person's token to the project that owns the OAuth client, not
    to the one the application runs in. Without the API enabled there, every
    sign-in fails at the callback (a 403 from Google, while the screen blames
-   the application). The groups themselves are made in the Workspace Admin
-   console, each set so that its members can view its member list (the
-   infrastructure repository's README, "The role groups"). If the role groups
-   are nested, set `staff_directory_group_lookup = "nested"` in `terraform.tfvars`.
+   the application). The groups themselves are made in the Workspace whose
+   people they hold, by the customer who makes the client, in that customer's
+   own Admin console (for an application of the organization's own, the
+   organization is that customer), each set so that its members can view its
+   member list (the infrastructure repository's README, "The role groups"). If
+   the role groups are nested, set `staff_directory_group_lookup = "nested"` in
+   `terraform.tfvars`.
 4. In the Google Workspace Admin console, once for the organization: a mailbox the
    application sends its mail as (a no-reply address of the organization's domain),
    with 2-step verification turned on and an app password generated for it, and the

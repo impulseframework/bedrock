@@ -472,13 +472,16 @@ func TestGithubAppSteps(t *testing.T) {
 			name: "the root README: the role groups, and no consent screen",
 			path: "README.md",
 			want: []string{
-				"2. **The role groups.** In the Workspace Admin console, for each application",
+				"2. **The role groups.** In the Admin console of the Workspace whose people\n   they hold, for each application before its first sign-in: one group per\n   role its sign-in grants.",
+				"the organization makes them in its own, named\n   `<group prefix><role>@imp.example`; for one that signs in a\n   customer's Workspace, the customer makes them in the customer's own, named\n   the same at a domain of that Workspace",
+				"A group is never made\n   in one Workspace for another's people.",
+				"its stack's `<auth>_<registration>_group_prefix`\n   variable, under \"Inputs\" in its infrastructure README",
 				"## Created by the root organization\n",
 				"no spend budget to set (the creation made it from the\nrecord's `monthlyBudget`; `0-bootstrap/README.md`, \"The spend budget\")",
 				"`<group prefix><role>@imp.example`",
 				"set \"Who can view members\" so that the group's members can",
 			},
-			absent: []string{"consent screen"},
+			absent: []string{"consent screen", "In the Workspace Admin console, for each application", "_oidc_group_prefix"},
 		},
 		{
 			name: "0-bootstrap: the infrastructure app made by the root organization's bootstrap, its key in the root project, the budget the creation's",
