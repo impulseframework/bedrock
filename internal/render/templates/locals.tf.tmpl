@@ -444,6 +444,15 @@ locals {
     # site_env){{end}}; every link the auths mail opens the login page under it.
     {{.PublicURL.Name}} = "https://${local.hostnames[0]}"
 {{- end}}
+{{- range .Sites}}
+{{- if .PublicURL}}
+    # {{.PublicURL.Declaration}}: the {{.Name}} site's address as a browser reaches it, its
+    # canonical hostname, the same on every process; the links of an auth that the
+    # {{.Name}} site signs in, and not every site, open the login page under it
+    # whichever process mails them.
+    {{.PublicURL.Name}} = "https://${local.{{if $.MultiSite}}site_hostnames["{{.Name}}"]{{else}}hostnames{{end}}[0]}"
+{{- end}}
+{{- end}}
 {{- if .Mailbox}}
     # {{.Mailbox.Declaration}}: the Google Workspace mailbox the auths' mail is sent as
     # (var.mail_mailbox), empty until the organization names one; the application

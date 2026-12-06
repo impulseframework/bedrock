@@ -295,6 +295,13 @@ const (
 	// sign-up) opens the login page under; in the sites layout each site's service
 	// carries its own.
 	RolePublicURL Role = "public-url"
+	// RoleSitePublicURL hands one site's address as a browser reaches it, the variable
+	// the code declares by the site's name (SitePublicURLVariable, APP_PUBLIC_URL_<SITE>),
+	// to every process that constructs its level: https:// and that site's canonical
+	// hostname, the same on every process, so the links of an auth that only some of the
+	// sites sign in open the login page under it whichever process mails them. A
+	// variable in the role that names no site of the application is refused.
+	RoleSitePublicURL Role = "site-public-url"
 	// RoleMailbox is the Google Workspace mailbox the auths' mail is sent as
 	// (APP_MAIL_MAILBOX), placed once for the organization: the stack variable
 	// mail_mailbox, empty until the organization names one. A deployed application does
@@ -367,7 +374,7 @@ const defaultGroupLookup = "direct"
 // Derived reports a role whose value the stack derives from a fact of its own.
 func (r Role) Derived() bool {
 	switch r {
-	case RoleServiceName, RoleLoggingProject, RoleDatabaseProject, RoleDatabaseInstance, RoleDatabaseName, RoleRedirectURL, RoleFileStore, RoleTasksQueue, RoleFirestoreProject, RoleFirestoreDatabase, RoleFirebaseAPIKey, RoleTraceSampling, RoleJobsTemplate, RoleSiteBundle, RolePublicURL, RoleIssuer, RolePersonaClientID:
+	case RoleServiceName, RoleLoggingProject, RoleDatabaseProject, RoleDatabaseInstance, RoleDatabaseName, RoleRedirectURL, RoleFileStore, RoleTasksQueue, RoleFirestoreProject, RoleFirestoreDatabase, RoleFirebaseAPIKey, RoleTraceSampling, RoleJobsTemplate, RoleSiteBundle, RolePublicURL, RoleSitePublicURL, RoleIssuer, RolePersonaClientID:
 		return true
 	default:
 		return false
@@ -464,8 +471,14 @@ const (
 	// varPublicURL is the variable an application declares for its address as a browser
 	// reaches it, scheme and host with no path: the stack sets it to https:// and the
 	// site's canonical hostname, each site's own in the sites layout. Every link the
-	// auths mail opens the login page under it.
+	// auths mail opens the login page under it. An auth that only some of the sites sign
+	// in mails its links under one of its sites' addresses instead, the variable the code
+	// declares by the site's name (SitePublicURLVariable), the same on every process.
 	varPublicURL = "APP_PUBLIC_URL"
+	// sitePublicURLPrefix starts the variable a site's address is declared under, the
+	// site's name in upper case after it (SitePublicURLVariable): a variable whose name
+	// starts with it is in RoleSitePublicURL.
+	sitePublicURLPrefix = varPublicURL + "_"
 	// varMailMailbox, varMailFrom and varMailAppPassword are the variables an application
 	// declares to send its auths' mail through the Google Workspace SMTP relay: the
 	// mailbox it logs in as, the address the mail is from when that is not the mailbox
@@ -505,13 +518,18 @@ var wellKnown = map[string]Role{
 }
 
 // roleOf is the table's lookup for a variable: a well-known variable by its exact name,
-// then a file-store variable by its prefix, else no role.
+// then a file-store variable by its prefix, then a site's address by its prefix
+// (sitePublicURLPrefix, whatever follows it: the sites settle which site it names), else
+// no role.
 func roleOf(variable string) Role {
 	if role, ok := wellKnown[variable]; ok {
 		return role
 	}
 	if _, ok := fileStoreName(variable); ok {
 		return RoleFileStore
+	}
+	if strings.HasPrefix(variable, sitePublicURLPrefix) {
+		return RoleSitePublicURL
 	}
 
 	return RoleNone

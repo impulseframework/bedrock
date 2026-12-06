@@ -221,6 +221,109 @@ func writeOrRemove(t *testing.T, file, content string) {
 	}
 }
 
+// sitePublicURLLine spells a site's address as the derivation settled it: the variable
+// and its declaration, or none.
+func sitePublicURLLine(s *Site) string {
+	if s.PublicURL == nil {
+		return s.Name + ": none"
+	}
+
+	return fmt.Sprintf("%s: %s (%s)", s.Name, s.PublicURL.Name, s.PublicURL.Declaration())
+}
+
+// TestSitePublicURL settles each site's address the code declares by the site's name,
+// over copies of the lantern fixture, two sites, whose data level declares the case's
+// addresses in place of the fixture's two: each site has the variable named after it
+// (SitePublicURLVariable), a site the code declares none for has none and the derivation
+// goes on, and a variable in the role that names no site of the application is refused
+// at its declaration.
+func TestSitePublicURL(t *testing.T) {
+	t.Parallel()
+
+	const (
+		dataFile = "pkg/config/data.go"
+		declared = "\tPublicURLConsole string `env:\"APP_PUBLIC_URL_CONSOLE,required\"`\n\tPublicURLPortal  string `env:\"APP_PUBLIC_URL_PORTAL,required\"`\n"
+	)
+	tests := []struct {
+		name string
+		// fields are declared in place of the fixture's two addresses; fixture keeps them.
+		fields  string
+		fixture bool
+		want    []string
+		// wantErr is the refusal after the file and the line of the case's first field.
+		wantErr string
+	}{
+		{
+			name:    "the fixture as it is: each site has its own",
+			fixture: true,
+			want:    []string{"console: APP_PUBLIC_URL_CONSOLE (dataConfig.PublicURLConsole)", "portal: APP_PUBLIC_URL_PORTAL (dataConfig.PublicURLPortal)"},
+		},
+		{
+			name:   "the portal's alone: the console has none, and the derivation goes on",
+			fields: "\tPublicURLPortal string `env:\"APP_PUBLIC_URL_PORTAL,required\"`\n",
+			want:   []string{"console: none", "portal: APP_PUBLIC_URL_PORTAL (dataConfig.PublicURLPortal)"},
+		},
+		{
+			name: "neither: no site has one",
+			want: []string{"console: none", "portal: none"},
+		},
+		{
+			name:    "a site's address that names no site of the application is refused",
+			fields:  "\tPublicURLPartner string `env:\"APP_PUBLIC_URL_PARTNER,required\"`\n",
+			wantErr: "APP_PUBLIC_URL_PARTNER (dataConfig.PublicURLPartner) names no site of the application: APP_PUBLIC_URL_<SITE> is the address of the site of that name, which the stack sets on every process, and the application's sites are console and portal; name a site of the application, or take the declaration out",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := filepath.Join(t.TempDir(), "app")
+			if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "lantern"))); err != nil {
+				t.Fatalf("os.CopyFS() error = %v", err)
+			}
+			file := filepath.Join(dir, dataFile)
+			src, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content := string(src)
+			if !strings.Contains(content, declared) {
+				t.Fatalf("%s declares no site addresses to replace", dataFile)
+			}
+			if !tt.fixture {
+				content = strings.Replace(content, declared, tt.fields, 1)
+			}
+			if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			a, err := app.Discover(dir)
+			if err != nil {
+				t.Fatalf("app.Discover() error = %v", err)
+			}
+			m, err := Derive(a, fixturePlacement(t, "placement-lantern.json"))
+			if tt.wantErr != "" {
+				line := strings.Count(content[:strings.Index(content, tt.fields)], "\n") + 1
+				want := fmt.Sprintf("%s:%d: %s", dataFile, line, tt.wantErr)
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("Derive() error = %v, want %q", err, want)
+				}
+
+				return
+			}
+			if err != nil {
+				t.Fatalf("Derive() error = %v", err)
+			}
+			var got []string
+			for i := range m.Sites {
+				got = append(got, sitePublicURLLine(&m.Sites[i]))
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("Sites =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(tt.want, "\n"))
+			}
+		})
+	}
+}
+
 // TestProcfileEnv reads the inline assignment of a variable off a process's command, as
 // a shell would before the program: unquoted or within the quotes of a bash -c, the
 // variable's own name and not a longer one's, and nothing from a process the file lacks

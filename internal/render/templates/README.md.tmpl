@@ -492,6 +492,11 @@ above them.
 {{- if .PublicURL}}
 | `{{.PublicURL.Name}}` | {{.PublicURL.Level}} | `https://<first hostname>`{{if .MultiSite}}, each site's own on its service{{end}} | yes | yes |{{if .Jobs}} {{if .JobsReadsData}}yes{{end}} |{{end}}
 {{- end}}
+{{- range .Sites}}
+{{- if .PublicURL}}
+| `{{.PublicURL.Name}}` | {{.PublicURL.Level}} | `https://<{{if $.MultiSite}}the {{.Name}} site's first hostname{{else}}first hostname{{end}}>`, the same on every process | yes | yes |{{if $.Jobs}} {{if $.JobsReadsData}}yes{{end}} |{{end}}
+{{- end}}
+{{- end}}
 {{- if .Mailbox}}
 | `{{.Mailbox.Name}}` | {{.Mailbox.Level}} | `var.mail_mailbox` | yes | yes |{{if .Jobs}} {{if .JobsReadsData}}yes{{end}} |{{end}}
 {{- end}}

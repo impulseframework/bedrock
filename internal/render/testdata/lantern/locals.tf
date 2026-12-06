@@ -310,6 +310,16 @@ locals {
     # canonical hostname of the first site (each site's service carries its own,
     # site_env); every link the auths mail opens the login page under it.
     APP_PUBLIC_URL = "https://${local.hostnames[0]}"
+    # dataConfig.PublicURLConsole: the console site's address as a browser reaches it, its
+    # canonical hostname, the same on every process; the links of an auth that the
+    # console site signs in, and not every site, open the login page under it
+    # whichever process mails them.
+    APP_PUBLIC_URL_CONSOLE = "https://${local.site_hostnames["console"][0]}"
+    # dataConfig.PublicURLPortal: the portal site's address as a browser reaches it, its
+    # canonical hostname, the same on every process; the links of an auth that the
+    # portal site signs in, and not every site, open the login page under it
+    # whichever process mails them.
+    APP_PUBLIC_URL_PORTAL = "https://${local.site_hostnames["portal"][0]}"
     # dataConfig.MailMailbox: the Google Workspace mailbox the auths' mail is sent as
     # (var.mail_mailbox), empty until the organization names one; the application
     # does not start without it and its app password.
