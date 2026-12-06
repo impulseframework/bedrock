@@ -3076,6 +3076,10 @@ func TestSitePublicURLOneSite(t *testing.T) {
 	if got := string(locals[dataEnv.SrcRange.Start.Byte:dataEnv.SrcRange.End.Byte]); !strings.Contains(got, want) {
 		t.Errorf("data_env holds no entry for the beacon site's address after APP_PUBLIC_URL's; want\n%s\nin\n%s", want, got)
 	}
+	// The stack's README names the variable over the one site's hostname.
+	if row := "| `APP_PUBLIC_URL_BEACON` | data | `https://<first hostname>`, the same on every process | yes | yes |"; !strings.Contains(stackReadme(files), row) {
+		t.Errorf("the stack's README holds no row for the beacon site's address; want %s", row)
+	}
 }
 
 // TestBranchIsAStringInTheWorkflow: the operations workflow writes the default branch

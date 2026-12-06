@@ -291,9 +291,9 @@ const (
 	RoleSiteBundle Role = "site-bundle"
 	// RolePublicURL hands the application's address as a browser reaches it to the
 	// processes that construct its level: https:// and the site's canonical hostname,
-	// which every link the auths mail (an invitation, an address verification, a
-	// sign-up) opens the login page under; in the sites layout each site's service
-	// carries its own.
+	// which a link an auth mails (an invitation, an address verification, a sign-up)
+	// opens the login page under, unless the auth takes one site's own address
+	// (RoleSitePublicURL); in the sites layout each site's service carries its own.
 	RolePublicURL Role = "public-url"
 	// RoleSitePublicURL hands one site's address as a browser reaches it, the variable
 	// the code declares by the site's name (SitePublicURLVariable, APP_PUBLIC_URL_<SITE>),

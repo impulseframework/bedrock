@@ -308,7 +308,7 @@ locals {
     APP_STAFF_ADMINISTRATOR = var.staff_administrator[var.environment]
     # dataConfig.PublicURL: the application's address as a browser reaches it, the
     # canonical hostname of the first site (each site's service carries its own,
-    # site_env); every link the auths mail opens the login page under it.
+    # site_env); a link an auth mails opens the login page under it.
     APP_PUBLIC_URL = "https://${local.hostnames[0]}"
     # dataConfig.PublicURLConsole: the console site's address as a browser reaches it, its
     # canonical hostname, the same on every process; the links of an auth that the
@@ -329,7 +329,7 @@ locals {
 
   # Each site's own variables (cloud-run.tf): the bundle the image holds for it
   # (site_settings) and its address as a browser reaches it, the site's canonical
-  # hostname, which every link its auths mail opens under.
+  # hostname, which a link an auth mails opens under.
   site_env = { for site in local.sites : site => merge(local.site_settings[site].env, { APP_PUBLIC_URL = "https://${local.site_hostnames[site][0]}" }) }
 
   # LiveSettings.DatabaseID: the Firestore database (firestore.tf), for every
