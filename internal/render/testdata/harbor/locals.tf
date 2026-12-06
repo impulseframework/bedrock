@@ -370,7 +370,7 @@ locals {
     # the auth holds the Super Administrator role.
     APP_MEMBERS_ADMINISTRATOR = var.members_administrator[var.environment]
     # dataConfig.PublicURL: the application's address as a browser reaches it, the
-    # canonical hostname; every link the auths mail opens the login page under it.
+    # canonical hostname; a link an auth mails opens the login page under it.
     APP_PUBLIC_URL = "https://${local.hostnames[0]}"
     # dataConfig.MailMailbox: the Google Workspace mailbox the auths' mail is sent as
     # (var.mail_mailbox), empty until the organization names one; the application

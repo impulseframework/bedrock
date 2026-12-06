@@ -3006,6 +3006,82 @@ func dockerLines(dockerfile []byte, prefix, word string) []string {
 	return lines
 }
 
+// TestSitePublicURLOneSite derives and renders a copy of the beacon fixture, one site in
+// the flat layout, whose data level declares the site's address under the name its one
+// site has (the module path's last element): the site has the variable, and the stack
+// sets it in data_env, which every data-level process merges, to https:// and the
+// application's canonical hostname, with the comment that names the declaration.
+func TestSitePublicURLOneSite(t *testing.T) {
+	t.Parallel()
+
+	const (
+		dataFile  = "pkg/config/data.go"
+		publicURL = "\tPublicURL string `env:\"APP_PUBLIC_URL,required\"`\n"
+		entry     = "    # dataConfig.PublicURLBeacon: the beacon site's address as a browser reaches it, its\n" +
+			"    # canonical hostname, the same on every process; the links of an auth that the\n" +
+			"    # beacon site signs in, and not every site, open the login page under it\n" +
+			"    # whichever process mails them.\n" +
+			"    APP_PUBLIC_URL_BEACON = \"https://${local.hostnames[0]}\"\n"
+	)
+	dir := filepath.Join(t.TempDir(), "app")
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join(fixtures, "beacon"))); err != nil {
+		t.Fatalf("os.CopyFS() error = %v", err)
+	}
+	file := filepath.Join(dir, dataFile)
+	src, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := strings.Replace(string(src), publicURL, publicURL+"\tPublicURLBeacon string `env:\"APP_PUBLIC_URL_BEACON,required\"`\n", 1)
+	if declared == string(src) {
+		t.Fatalf("%s declares no PublicURL to declare the site's address beside", dataFile)
+	}
+	if err := os.WriteFile(file, []byte(declared), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.Discover(dir)
+	if err != nil {
+		t.Fatalf("app.Discover() error = %v", err)
+	}
+	p, err := derive.ReadPlacement(filepath.Join(fixtures, "placement-beacon.json"))
+	if err != nil {
+		t.Fatalf("derive.ReadPlacement() error = %v", err)
+	}
+	m, err := derive.Derive(a, p)
+	if err != nil {
+		t.Fatalf("derive.Derive() error = %v", err)
+	}
+	if len(m.Sites) != 1 || m.Sites[0].Name != "beacon" {
+		t.Fatalf("Sites = %v, want the one site beacon", m.SiteNames())
+	}
+	if v := m.Sites[0].PublicURL; v == nil || v.Name != derive.SitePublicURLVariable("beacon") {
+		t.Fatalf("the beacon site's PublicURL = %v, want %s", v, derive.SitePublicURLVariable("beacon"))
+	}
+	files, err := Render(m)
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+	var locals []byte
+	for _, f := range files {
+		if !f.Root && f.Path == "locals.tf" {
+			locals = f.Content
+		}
+	}
+	dataEnv, ok := localsOf(t, parseSource(t, "locals.tf", locals))["data_env"]
+	if !ok {
+		t.Fatal("locals.tf declares no data_env")
+	}
+	// The entry comes directly after the application's address.
+	want := "    APP_PUBLIC_URL = \"https://${local.hostnames[0]}\"\n" + entry
+	if got := string(locals[dataEnv.SrcRange.Start.Byte:dataEnv.SrcRange.End.Byte]); !strings.Contains(got, want) {
+		t.Errorf("data_env holds no entry for the beacon site's address after APP_PUBLIC_URL's; want\n%s\nin\n%s", want, got)
+	}
+	// The stack's README names the variable over the one site's hostname.
+	if row := "| `APP_PUBLIC_URL_BEACON` | data | `https://<first hostname>`, the same on every process | yes | yes |"; !strings.Contains(stackReadme(files), row) {
+		t.Errorf("the stack's README holds no row for the beacon site's address; want %s", row)
+	}
+}
+
 // TestBranchIsAStringInTheWorkflow: the operations workflow writes the default branch
 // between double quotes wherever it is a value, so a branch YAML would otherwise read as a
 // number, a boolean or null stays the branch's name; the placement holds the branch to

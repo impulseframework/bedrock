@@ -512,15 +512,21 @@ holds the Super Administrator role) becomes a stack variable per environment, ca
 every data-level process, and a hand step; an application that still declares a generated
 password for a first administrator (`APP_<AUTH>_ADMINISTRATOR_PASSWORD`) is refused, since
 none is generated ("The first administrator", below); the application's public address
-(`APP_PUBLIC_URL`, which every link its auths mail opens the login page under) is derived
-from the site's canonical hostname, each site's own in the sites layout; the Google
-Workspace mailbox the auths' mail is sent as (`APP_MAIL_MAILBOX`) becomes a stack variable
-once for the organization (`mail_mailbox`, empty until named; a deployed application does
-not start without its mailbox and the mailbox's app password) and a hand step that comes
-before the first release, the address the mail is from when it is not the mailbox
-(`APP_MAIL_FROM`, an alias of the mailbox's account) a second one beside it (`mail_from`,
-empty to send from the mailbox), and its app password (`APP_MAIL_APP_PASSWORD`) a secret
-the migrate command reads too, since the data level opens the sender;
+(`APP_PUBLIC_URL`, which a link an auth mails opens the login page under) is derived from
+the site's canonical hostname, in the sites layout each site's own on its service and the
+first site's on a process that serves none (the migrate command, the job process); a
+site's address the code declares by name (`APP_PUBLIC_URL_<SITE>`, the site's name in
+upper case, which an auth that only some of the sites sign in mails its links under, so
+that they open that site whichever process mails them) is derived from that site's
+canonical hostname and is the same on every data-level process, and one whose name is no
+site of the application is refused; the Google Workspace mailbox the auths' mail is sent
+as (`APP_MAIL_MAILBOX`) becomes a stack variable once for the organization
+(`mail_mailbox`, empty until named; a deployed application does not start without its
+mailbox and the mailbox's app password) and a hand step that comes before the first
+release, the address the mail is from when it is not the mailbox (`APP_MAIL_FROM`, an
+alias of the mailbox's account) a second one beside it (`mail_from`, empty to send from
+the mailbox), and its app password (`APP_MAIL_APP_PASSWORD`) a secret the migrate command
+reads too, since the data level opens the sender;
 a main package under `cmd/deployment/migrate` becomes the migrate command, which the
 pipeline takes out of each build's image and runs on the build worker as the deploy
 identity, granted database admin on the application's own database by the stack; a main package

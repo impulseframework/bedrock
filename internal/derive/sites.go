@@ -60,6 +60,12 @@ type Site struct {
 	// Nil in the flat layout, where the image sets the bundle variables itself, and for
 	// a site without a browser workspace; the directories below are empty with it.
 	Bundle *Variable
+	// PublicURL is the variable the code declares for the site's address by the site's
+	// name (SitePublicURLVariable, RoleSitePublicURL), which the stack sets on every
+	// data-level process to https:// and the site's canonical hostname: an auth that
+	// only some of the sites sign in mails its links under it, so that they open this
+	// site whichever process mails them. Nil for a site the code declares none for.
+	PublicURL *Variable
 	// Workspace is the root-relative browser workspace under the site's directory
 	// (apps/console/web), the directory holding angular.json and package.json: where
 	// the image installs and builds.
@@ -126,6 +132,16 @@ func (m *Model) SiteNames() []string {
 // sets instead (BundleRE).
 const SiteBundleVariable = "APP_DIST"
 
+// SitePublicURLVariable is the variable an application declares for the named site's
+// address as a browser reaches it: APP_PUBLIC_URL_ and the site's name in upper case
+// (APP_PUBLIC_URL_PORTAL). The stack sets it on every data-level process to https://
+// and the site's canonical hostname (RoleSitePublicURL), the same on every process, so
+// an auth that only some of the sites sign in mails links that open its own site
+// whichever process mails them.
+func SitePublicURLVariable(site string) string {
+	return sitePublicURLPrefix + strings.ToUpper(site)
+}
+
 // SiteNamePattern is the rule for a site's name in the sites layout: lowercase letters
 // and digits starting with a letter, the segment every per-site resource name and the
 // default hostname label carry. The length comes from the tightest name the segment
@@ -166,8 +182,9 @@ func (p *Placement) ValidateSiteName(name string) error {
 
 // sites reads every site: its main package, its outlets, its label and its router
 // directory, in the generators' order. The placement's hostnames may name no site the
-// application lacks. In the sites layout each site's name is held to the rule and the
-// budget, and each site's bundle variable is settled (siteBundles).
+// application lacks. In either layout each site's address the code declares by name is
+// settled (sitePublicURLs); in the sites layout each site's name is held to the rule and
+// the budget, and each site's bundle variable is settled (siteBundles).
 func (m *Model) sites(a *app.App, cfg *config, profile *app.Profile) error {
 	if len(profile.Sites) == 0 {
 		return errors.New("the application has no site: no generator emits handlers")
@@ -217,6 +234,9 @@ func (m *Model) sites(a *app.App, cfg *config, profile *app.Profile) error {
 	m.Outlets = m.allOutlets()
 	m.SignInRoutes = m.allSignInRoutes()
 	m.Environments = m.allEnvironments()
+	if err := m.sitePublicURLs(); err != nil {
+		return err
+	}
 	if multi {
 		return m.siteBundles(a)
 	}
@@ -253,6 +273,43 @@ func (m *Model) allEnvironments() []Environment {
 	}
 
 	return envs
+}
+
+// sitePublicURLs settles each site's address the code declares by the site's name, in
+// either layout: every variable in RoleSitePublicURL is the address of the site whose
+// variable it is (SitePublicURLVariable), which the stack sets on every data-level
+// process to that site's canonical hostname. A site the code declares none for has none;
+// a variable in the role that names no site of the application is refused, since the
+// stack has no hostname to set it to and the application, which requires it, would not
+// start.
+func (m *Model) sitePublicURLs() error {
+	for i := range m.Variables {
+		v := &m.Variables[i]
+		if v.Role != RoleSitePublicURL {
+			continue
+		}
+		site := m.siteOfPublicURL(v.Name)
+		if site == nil {
+			names := m.SiteNames()
+
+			return errors.Newf("%s:%d: %s (%s) names no site of the application: APP_PUBLIC_URL_<SITE> is the address of the site of that name, which the stack sets on every process, and the application's site%s %s; name a site of the application, or take the declaration out", v.File, v.Line, v.Name, v.Declaration(), verb(len(names)), joinSites(names))
+		}
+		site.PublicURL = v
+	}
+
+	return nil
+}
+
+// siteOfPublicURL finds the site whose address the variable is (SitePublicURLVariable),
+// or nil.
+func (m *Model) siteOfPublicURL(variable string) *Site {
+	for i := range m.Sites {
+		if SitePublicURLVariable(m.Sites[i].Name) == variable {
+			return &m.Sites[i]
+		}
+	}
+
+	return nil
 }
 
 // siteBundles settles each site's browser bundle in the sites layout: the site-level
