@@ -407,17 +407,19 @@ func TestGoogleHandStep(t *testing.T) {
 
 // TestIdentityProviderHandStep renders the README's hand step for a registration with an
 // organization's own identity provider (harbor's okta registration, the generic OpenID
-// Connect method with a client secret) under either authority for role membership: the
-// client made at the provider with the callback the stack outputs, the client id per
-// environment, the issuer once for the organization, the client secret's container, and
-// a pull request's callback; under the provider's authority, the roles claim the provider
-// has to send, which the application's authority never asks for.
+// Connect method with a client secret) under either authority for role membership: who
+// makes the client, the customer whose provider the registration signs in through, at
+// that provider, with the callback the stack outputs, the client id per environment, the
+// issuer once for the organization, the client secret's container, and a pull request's
+// callback; under the provider's authority, the roles claim the provider has to send,
+// which the application's authority never asks for.
 func TestIdentityProviderHandStep(t *testing.T) {
 	t.Parallel()
 
 	const rolesClaim = "the role names the ID token carries in its `roles` claim"
 	common := []string{
-		"At the identity provider, for the members auth's okta registration: one client per",
+		"At the identity provider, for the members auth's okta registration:\n   the client is made by the customer whose OpenID Connect provider this\n   registration signs in through (an Okta, a Keycloak, or Google used as a\n   plain OpenID Connect provider), at that provider",
+		"the organization is that customer);\n   bedrock makes no client, and takes its client ID and secret. One client per\n   environment, a confidential web application client signing in by",
 		"sign-in redirect URI = output `members_okta_redirect_url`",
 		"its client ID in `terraform.tfvars` (`members_okta_client_id`)",
 		"issuer URL in `members_okta_issuer`",
@@ -427,17 +429,22 @@ func TestIdentityProviderHandStep(t *testing.T) {
 		"Where a client is made for tst, each pull request's environment\n   signs in through it too: add its callback,",
 		"sign-in redirect URIs before signing in there.",
 	}
-	// sameClient is what the pull-request sentence does not say: a pull request signs in
-	// through a client made for the first environment, where one is made.
-	const sameClient = "signs in through the same"
+	const (
+		// sameClient is what the pull-request sentence does not say: a pull request signs
+		// in through a client made for the first environment, where one is made.
+		sameClient = "signs in through the same"
+		// organizations is what the opening does not say: the provider is the customer's
+		// who makes the client, the organization's only for an application of its own.
+		organizations = "organization's own OpenID Connect provider"
+	)
 	tests := []struct {
 		name      string
 		authority string
 		want      []string
 		wantNot   []string
 	}{
-		{name: "the application's authority", authority: app.AuthorityApplication, want: common, wantNot: []string{rolesClaim, "front-channel logout", sameClient}},
-		{name: "the provider's authority", authority: app.AuthorityDirectory, want: append(slices.Clone(common), rolesClaim), wantNot: []string{sameClient}},
+		{name: "the application's authority", authority: app.AuthorityApplication, want: common, wantNot: []string{rolesClaim, "front-channel logout", sameClient, organizations}},
+		{name: "the provider's authority", authority: app.AuthorityDirectory, want: append(slices.Clone(common), rolesClaim), wantNot: []string{sameClient, organizations}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

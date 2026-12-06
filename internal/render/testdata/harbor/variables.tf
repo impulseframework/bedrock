@@ -452,7 +452,7 @@ variable "members_okta_issuer" {
     The issuer URL of the identity provider the members auth's okta registration signs in through
     (APP_MEMBERS_OKTA_ISSUER, dataConfig.MembersOktaIssuer): the provider's configuration is
     read at <issuer>/.well-known/openid-configuration, and every sign-in's token
-    must carry it. It names the organization's provider, once for the
+    must carry it. It names that provider, once for the
     organization: another issuer is another provider, whose people no link made
     so far knows. The session library refuses a missing or malformed one when the
     registration is made, at construction, so every data-level process carries it

@@ -1204,11 +1204,15 @@ release there:
    environment signs in through it too: add its callback,
    `https://harbor-pr<N>.impulseframework.dev/portal/api/user/directory/callback`, to the
    registration's redirect URIs before signing in there.
-2. At the identity provider, for the members auth's okta registration: one client per
-   environment at the organization's own OpenID Connect provider (an Okta, a
-   Keycloak, or Google used as a plain OpenID Connect provider), a confidential
-   web application client signing in by authorization code, with a client
-   secret, and the sign-in redirect URI = output `members_okta_redirect_url`. Put
+2. At the identity provider, for the members auth's okta registration:
+   the client is made by the customer whose OpenID Connect provider this
+   registration signs in through (an Okta, a Keycloak, or Google used as a
+   plain OpenID Connect provider), at that provider (for an application of the
+   organization's own, the organization is that customer);
+   bedrock makes no client, and takes its client ID and secret. One client per
+   environment, a confidential web application client signing in by
+   authorization code, with a client secret, and the
+   sign-in redirect URI = output `members_okta_redirect_url`. Put
    its client ID in `terraform.tfvars` (`members_okta_client_id`) and the provider's
    issuer URL in `members_okta_issuer` (once for the organization; an `https` URL,
    as Google's `https://accounts.google.com`: the plan refuses an `http` one), and

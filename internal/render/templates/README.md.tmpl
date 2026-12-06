@@ -1344,11 +1344,15 @@ release there:
    `https://{{$.App}}-pr<N>.{{$.P.AppsDomain}}{{.Callback.Path}}`, to the
    registration's redirect URIs before signing in there.
 {{else if .IdentityProvider -}}
-{{.Step}}. At the identity provider, for {{.Label}}: one client per
-   environment at the organization's own OpenID Connect provider (an Okta, a
-   Keycloak, or Google used as a plain OpenID Connect provider), a confidential
-   web application client signing in by authorization code, with a client
-   secret, and the sign-in redirect URI = output `{{.Var "REDIRECT_URL"}}`. Put
+{{.Step}}. At the identity provider, for {{.Label}}:
+   the client is made by the customer whose OpenID Connect provider this
+   registration signs in through (an Okta, a Keycloak, or Google used as a
+   plain OpenID Connect provider), at that provider (for an application of the
+   organization's own, the organization is that customer);
+   bedrock makes no client, and takes its client ID and secret. One client per
+   environment, a confidential web application client signing in by
+   authorization code, with a client secret, and the
+   sign-in redirect URI = output `{{.Var "REDIRECT_URL"}}`. Put
    its client ID in `terraform.tfvars` (`{{.Var "CLIENT_ID"}}`) and the provider's
    issuer URL in `{{.Var "ISSUER"}}` (once for the organization; an `https` URL,
    as Google's `https://accounts.google.com`: the plan refuses an `http` one), and
