@@ -79,7 +79,7 @@ project, that plan the layers on a pull request and apply them on the merge, run
 org plan and bedrock org apply. It then prints the hand steps, each opening with the place
 it happens: a hosting organization is created by its root organization (bedrock org create
 there, then the merge), so its steps are what comes before the record (the team groups) and
-after the creation (the consent screen, the role groups). From then on the
+after the creation (the role groups). From then on the
 triggers plan every layer on a pull request and apply it on the merge, as the layer's own
 identity. A root organization is not rendered here: bedrock org bootstrap makes it, placement
 and files, in one run.
@@ -223,9 +223,6 @@ happens:
      identity; then the creating identity's grants off everything it made, and a pull
      request in the root organization's repository that records the folder. Nothing of the
      organization's sits at the organization node, and nobody applies by hand.
-  3. In each environment project's Google Cloud console, before the first application's
-     OAuth client is made there: the consent screen (APIs & Services, OAuth consent
-     screen), with the audience Internal, the organization's own users.
 From then on the two Cloud Build triggers in the boot project (%s and %s)
 apply every layer: a pull request plans the layers it touches as their plan identities and
 posts the plans on it, the merge applies them as their apply identities, in layer order. The

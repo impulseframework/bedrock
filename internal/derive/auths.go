@@ -155,13 +155,16 @@ func (m *Model) auth(a *app.App, cfg *config, profile *app.Profile, pkg *app.Aut
 	outlets := boundOutlets(profile, pkg.Path)
 	for i := range constructions[0].Methods {
 		registration := &constructions[0].Methods[i]
-		method := Method{Auth: pkg.Name, Name: registration.Name, Kind: registration.Kind, Authority: registration.Authority, Tenants: registration.Tenants, PersonalAccounts: registration.PersonalAccounts}
+		method := registeredMethod(pkg.Name, registration)
 		switch {
 		case method.Directory():
 			if err := m.registrationVariables(cfg, &method); err != nil {
 				return Auth{}, err
 			}
 			if err := method.tenantSlot(registration); err != nil {
+				return Auth{}, err
+			}
+			if err := method.workspaceSlot(registration); err != nil {
 				return Auth{}, err
 			}
 			if err := method.routes(outlets); err != nil {
@@ -188,6 +191,22 @@ func (m *Model) auth(a *app.App, cfg *config, profile *app.Profile, pkg *app.Aut
 	}
 
 	return auth, nil
+}
+
+// registeredMethod is the Method an auth's registration makes before its variables and
+// routes are settled: its name, kind and authority, and whom it admits as the scan read
+// it, a Microsoft registration's tenants and a Google registration's Workspaces.
+func registeredMethod(auth string, registration *app.Method) Method {
+	return Method{
+		Auth:             auth,
+		Name:             registration.Name,
+		Kind:             registration.Kind,
+		Authority:        registration.Authority,
+		Tenants:          registration.Tenants,
+		PersonalAccounts: registration.PersonalAccounts,
+		Workspaces:       registration.Workspaces,
+		GoogleAccounts:   registration.GoogleAccounts,
+	}
 }
 
 // administrator finds the auth's first-administrator variable by the convention and
@@ -307,6 +326,24 @@ func (m *Method) tenantSlot(registration *app.Method) error {
 	}
 	if v := m.Variable(FieldTenants); v != nil && m.Tenants != app.TenantsListed {
 		return errors.Newf("%s:%d: the %s auth's %s registration admits %s and declares %s: a tenants setting lists the tenants a registration admits (azure.Tenants of named tenants); list the tenants it names, or drop the setting", registration.File, registration.Line, m.Auth, m.Name, tenantsProse(m.Tenants, m.PersonalAccounts), v.Name)
+	}
+
+	return nil
+}
+
+// workspaceSlot refuses a Google registration whose Workspace shape the scan did not
+// read, naming the registration: bedrock reads whom a registration admits from the
+// google building blocks in the slot function impulse add method writes, or in the
+// configuration's Workspaces field where the registering function builds them in place,
+// and from nowhere else, since who makes the client, the project it is made in and the
+// consent screen's audience in the hand step all follow it. A registration's settings
+// are not held to the shape.
+func (m *Method) workspaceSlot(registration *app.Method) error {
+	if m.Kind != app.MethodGoogle {
+		return nil
+	}
+	if m.Workspaces == "" {
+		return errors.Newf("%s:%d: the %s auth's %s registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := %s(settings)), from google.Workspace, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field", registration.File, registration.Line, m.Auth, m.Name, slotFunctionName(m.Name))
 	}
 
 	return nil

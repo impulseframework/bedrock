@@ -72,6 +72,7 @@ func TestOrgCreate(t *testing.T) {
 		"Billing Account Administrator on this organization's billing account\n(012345-6789AB-CDEF01), which rgb is billed to, since the bootstrap",
 		"  - its spend budget on the billing account, 500 a month in the account's currency on its\n    folder (monthlyBudget)",
 		"makes its spend\nbudget (500 a month in the account's currency, monthlyBudget) on its folder",
+		"After the merge, for the new organization: its role groups follow as its README\nsays.",
 	}
 	for _, want := range wantOut {
 		if !strings.Contains(out, want) {

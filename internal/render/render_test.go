@@ -132,14 +132,29 @@ func TestRenderGolden(t *testing.T) {
 
 // TestMicrosoftHandStep renders the README's hand step for a Microsoft registration
 // under every tenant shape, over the harbor fixture's registration with its shape and
-// its slot setting varied: the supported account type the Entra admin center offers
-// for the shape, in the admin center's words, and the consent another tenant gives a
-// registration admitting tenants beyond its own. A shape the scan did not read never
-// reaches the README: the derivation refuses the registration (TestTenantSlot).
+// its slot setting varied: who makes the app registration and in which tenant, the
+// customer in its own tenant for one tenant, the customer's own tenant or one the
+// organization keeps for the application where it is open to accounts outside it; the
+// supported account type the Entra admin center offers for the shape, in the admin
+// center's words; and the consent another tenant gives a registration admitting tenants
+// beyond its own. A shape the scan did not read never reaches the README: the
+// derivation refuses the registration (TestTenantSlot).
 func TestMicrosoftHandStep(t *testing.T) {
 	t.Parallel()
 
-	const consent = "Another tenant admits the registration once its administrator consents at"
+	const (
+		consent = "Another tenant admits the registration once its administrator consents at"
+		bedrock = "bedrock makes no app registration, and takes its client ID and secret."
+		// customer is the one-tenant registration's maker, and open the maker of a
+		// registration open to accounts outside the tenant it is made in.
+		customer = "made by the customer whose tenant"
+		open     = "the app registration is made in the customer's own tenant, or by the\n   organization in a tenant of its own for this application, and it is open\n   to accounts outside the tenant it is made in;"
+		// pullRequests is every case's pull-request sentence, and sameRegistration words
+		// it does not have: a pull request signs in through an app registration made for
+		// the first environment, where one is made.
+		pullRequests     = "Where an app registration is made for tst, each pull request's\n   environment signs in through it too: add its callback,"
+		sameRegistration = "signs in through the same"
+	)
 	tests := []struct {
 		name     string
 		tenants  string
@@ -152,35 +167,44 @@ func TestMicrosoftHandStep(t *testing.T) {
 	}{
 		{
 			name: "one tenant", tenants: app.TenantsOne, slot: derive.FieldTenantID,
-			want:    []string{"**Single tenant only**, the entry naming your tenant", `("Accounts in this organizational directory only" in the admin center's`, "the directory (tenant) ID in\n   `members_directory_tenant_id`"},
-			wantNot: []string{consent},
+			want: []string{
+				"the app registration is made by the customer whose tenant this\n   registration admits, in that tenant",
+				"the organization is that customer);\n   " + bedrock,
+				"**Single tenant only**, the entry naming that tenant",
+				`("Accounts in this organizational directory only" in the admin center's`,
+				"the directory (tenant) ID in\n   `members_directory_tenant_id`",
+			},
+			wantNot: []string{consent, "in the customer's own tenant, or by the", "open\n   to accounts outside"},
 		},
 		{
 			name: "listed tenants", tenants: app.TenantsListed, slot: derive.FieldTenants,
-			want:    []string{"**Multiple Entra ID tenants**", `("Accounts in any organizational directory (Multitenant)" in the admin center's`, "the tenants it admits, named, in `members_directory_tenants`", consent, "`https://login.microsoftonline.com/<that tenant's id>/adminconsent?client_id=<the client id>`"},
-			wantNot: []string{"naming your tenant"},
+			want:    []string{open, bedrock, "**Multiple Entra ID tenants**", `("Accounts in any organizational directory (Multitenant)" in the admin center's`, "the tenants it admits, named, in `members_directory_tenants`", consent, "`https://login.microsoftonline.com/<that tenant's id>/adminconsent?client_id=<the client id>`"},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "any tenant", tenants: app.TenantsAny,
-			want: []string{"**Multiple Entra ID tenants**", consent, "(`members_directory_client_id`), and add the client secret"},
+			want:    []string{open, bedrock, "**Multiple Entra ID tenants**", consent, "(`members_directory_client_id`), and add the client secret"},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "any tenant and personal accounts", tenants: app.TenantsAny, personal: true,
-			want: []string{"**Any Entra ID Tenant + Personal Microsoft accounts**", `("Accounts in any organizational directory and personal Microsoft accounts" in`, consent},
+			want:    []string{open, bedrock, "**Any Entra ID Tenant + Personal Microsoft accounts**", `("Accounts in any organizational directory and personal Microsoft accounts" in`, consent},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "one tenant and personal accounts", tenants: app.TenantsOne, personal: true, slot: derive.FieldTenantID,
-			want:    []string{"**Any Entra ID Tenant + Personal Microsoft accounts**", "the directory (tenant) ID in"},
-			wantNot: []string{consent, "naming your tenant"},
+			want:    []string{open, bedrock, "**Any Entra ID Tenant + Personal Microsoft accounts**", "the directory (tenant) ID in"},
+			wantNot: []string{consent, customer, "naming that tenant"},
 		},
 		{
 			name: "listed tenants and personal accounts", tenants: app.TenantsListed, personal: true, slot: derive.FieldTenants,
-			want: []string{"**Any Entra ID Tenant + Personal Microsoft accounts**", "the tenants it admits, named, in", consent},
+			want:    []string{open, bedrock, "**Any Entra ID Tenant + Personal Microsoft accounts**", "the tenants it admits, named, in", consent},
+			wantNot: []string{customer, "naming that tenant"},
 		},
 		{
 			name: "personal accounts alone", tenants: app.TenantsPersonal, personal: true,
-			want:    []string{"**Personal accounts only**", `("Personal Microsoft accounts only" in the admin center's`},
-			wantNot: []string{consent},
+			want:    []string{open, bedrock, "**Personal accounts only**", `("Personal Microsoft accounts only" in the admin center's`},
+			wantNot: []string{consent, customer, "naming that tenant"},
 		},
 	}
 	for _, tt := range tests {
@@ -213,12 +237,166 @@ func TestMicrosoftHandStep(t *testing.T) {
 			if !ok {
 				t.Fatalf("the README renders no Microsoft hand step:\n%s", readme)
 			}
-			for _, want := range tt.want {
+			for _, want := range append([]string{pullRequests}, tt.want...) {
 				if !strings.Contains(step, want) {
 					t.Errorf("the step lacks %q:\n%s", want, step)
 				}
 			}
-			for _, wantNot := range tt.wantNot {
+			for _, wantNot := range append([]string{sameRegistration}, tt.wantNot...) {
+				if strings.Contains(step, wantNot) {
+					t.Errorf("the step carries %q:\n%s", wantNot, step)
+				}
+			}
+		})
+	}
+}
+
+// TestGoogleHandStep renders the README's hand step for a Google registration under
+// every Workspace shape, over the harbor fixture's registration with its shape and its
+// slot setting varied: who makes the client and in which project, and the audience of
+// that project's consent screen, Internal in the customer's own Google Cloud
+// organization for one Workspace, External in a project of the customer's own or one the
+// organization makes by hand where the registration admits accounts outside it, with
+// whom it admits and what Google lets through at each publishing status; and, for a
+// registration that reads role groups, the API its client's project needs. A shape the
+// scan did not read never reaches the README: the derivation refuses the registration
+// (TestWorkspaceSlot).
+func TestGoogleHandStep(t *testing.T) {
+	t.Parallel()
+
+	const (
+		external = "with the audience **External**"
+		// hostedDomain opens the hosted-domain sentence; the administered Workspaces'
+		// sentence puts a domain in its own variable.
+		hostedDomain = "put its domain in `terraform.tfvars`"
+	)
+	internal := []string{
+		"made by the customer whose Workspace this registration\n   admits, in a project of that customer's own Google Cloud organization",
+		"the organization is that\n   customer); bedrock makes neither the project nor the client",
+		"with the audience\n   **Internal**, so Google lets through only the accounts of that Google Cloud\n   organization.",
+	}
+	// every is what each case's step carries, and everyNot what none carries: no step
+	// places the client in the environment project, behind a consent screen its
+	// registrations share.
+	every := []string{
+		"Then APIs & Services > Credentials >\n   Create credentials > OAuth client ID",
+		"Where a client is made for tst, each pull request's environment\n   signs in through it too: add its callback,",
+	}
+	everyNot := []string{
+		"in the environment project",
+		"one per project, shared by every application's client in it",
+		"if the organization has not configured",
+		"so only the organization's own users sign in",
+		"list each person who signs in here among its test users",
+		"list that registration's people there",
+		"1-org enables",
+		"which is why the client belongs",
+		"signs in through the same",
+	}
+	tests := []struct {
+		name     string
+		shape    string
+		accounts bool
+		// slot is the slot setting the registration declares in place of harbor's hosted
+		// domain: FieldHostedDomain, FieldWorkspaces, or none.
+		slot string
+		// noGroups takes the registration's group prefix and group lookup out of its
+		// variables: a registration that reads no role groups.
+		noGroups bool
+		want     []string
+		wantNot  []string
+	}{
+		{
+			name: "one Workspace", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain,
+			want: append(slices.Clone(internal),
+				"put its domain in `terraform.tfvars`\n   (`staff_directory_hosted_domain`), which stands at the organization's own,\n   `impulseframework.com`, until then.",
+				"needs the Cloud Identity API enabled in the project\n   that owns the client",
+			),
+			wantNot: []string{"**External**", "This registration admits", "makes by hand"},
+		},
+		{
+			name: "one Workspace written in the code", shape: app.WorkspacesOne,
+			want:    internal,
+			wantNot: []string{hostedDomain},
+		},
+		{
+			name: "one Workspace reading no role groups", shape: app.WorkspacesOne, slot: derive.FieldHostedDomain, noGroups: true,
+			want:    internal,
+			wantNot: []string{"needs the Cloud Identity API"},
+		},
+		{
+			name: "one Workspace and any Google account", shape: app.WorkspacesOne, accounts: true, slot: derive.FieldHostedDomain,
+			want: []string{
+				"in a Google Cloud project of the customer's own, or in\n   one the organization makes by hand for this application",
+				"a client that needs Internal is made in\n   another project), with the audience **External**. This registration admits\n   any Google account, and at an Internal consent screen",
+				"outside the project's own Google Cloud\n   organization (its `org_internal` error)",
+				"asks only for the person's name, email address and profile",
+				"test users (up to 100) only a sign-in that asks Google for more than those",
+				"which this registration's never does",
+			},
+			wantNot: []string{"**Internal**", "made by the customer whose Workspace", hostedDomain},
+		},
+		{
+			name: "listed Workspaces", shape: app.WorkspacesListed, slot: derive.FieldWorkspaces,
+			want: []string{external, "the accounts of the Workspaces it lists, and at an Internal consent screen", "`staff_directory_workspaces`"},
+		},
+		{
+			name: "listed Workspaces and any Google account", shape: app.WorkspacesListed, accounts: true, slot: derive.FieldWorkspaces,
+			want: []string{external, "any Google account, and at an Internal consent screen"},
+		},
+		{
+			name: "any Workspace", shape: app.WorkspacesAny,
+			want: []string{external, "an account of any Google Workspace, and at an Internal consent screen"},
+		},
+		{
+			name: "any Workspace and any Google account", shape: app.WorkspacesAny, accounts: true,
+			want: []string{external, "any Google account, and at an Internal consent screen"},
+		},
+		{
+			name: "any Google account alone", shape: app.WorkspacesAccounts, accounts: true,
+			want: []string{external, "any Google account, and at an Internal consent screen"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := deriveFixture(t, "harbor", "placement.json")
+			var method *derive.Method
+			for _, d := range m.DirectoryMethods() {
+				if d.Kind == app.MethodGoogle {
+					method = d
+				}
+			}
+			if method == nil {
+				t.Fatal("harbor registers no Google method")
+			}
+			method.Workspaces, method.GoogleAccounts = tt.shape, tt.accounts
+			hostedDomain := method.Variables[derive.FieldHostedDomain]
+			delete(method.Variables, derive.FieldHostedDomain)
+			if tt.slot != "" {
+				slot := *hostedDomain
+				method.Variables[tt.slot] = &slot
+			}
+			if tt.noGroups {
+				delete(method.Variables, derive.FieldGroupPrefix)
+				delete(method.Variables, derive.FieldGroupLookup)
+			}
+			files, err := Render(m)
+			if err != nil {
+				t.Fatalf("Render() error = %v", err)
+			}
+			readme := stackReadme(files)
+			step, ok := handStep(readme, "In the Google Cloud console")
+			if !ok {
+				t.Fatalf("the README renders no Google hand step:\n%s", readme)
+			}
+			for _, want := range append(slices.Clone(every), tt.want...) {
+				if !strings.Contains(step, want) {
+					t.Errorf("the step lacks %q:\n%s", want, step)
+				}
+			}
+			for _, wantNot := range append(slices.Clone(everyNot), tt.wantNot...) {
 				if strings.Contains(step, wantNot) {
 					t.Errorf("the step carries %q:\n%s", wantNot, step)
 				}
@@ -229,32 +407,44 @@ func TestMicrosoftHandStep(t *testing.T) {
 
 // TestIdentityProviderHandStep renders the README's hand step for a registration with an
 // organization's own identity provider (harbor's okta registration, the generic OpenID
-// Connect method with a client secret) under either authority for role membership: the
-// client made at the provider with the callback the stack outputs, the client id per
-// environment, the issuer once for the organization, the client secret's container, and
-// a pull request's callback; under the provider's authority, the roles claim the provider
-// has to send, which the application's authority never asks for.
+// Connect method with a client secret) under either authority for role membership: who
+// makes the client, the customer whose provider the registration signs in through, at
+// that provider, with the callback the stack outputs, the client id per environment, the
+// issuer once for the organization, the client secret's container, and a pull request's
+// callback; under the provider's authority, the roles claim the provider has to send,
+// which the application's authority never asks for.
 func TestIdentityProviderHandStep(t *testing.T) {
 	t.Parallel()
 
 	const rolesClaim = "the role names the ID token carries in its `roles` claim"
 	common := []string{
-		"At the identity provider, for the members auth's okta registration: one client per",
+		"At the identity provider, for the members auth's okta registration:\n   the client is made by the customer whose OpenID Connect provider this\n   registration signs in through (an Okta, a Keycloak, or Google used as a\n   plain OpenID Connect provider), at that provider",
+		"the organization is that customer);\n   bedrock makes no client, and takes its client ID and secret. One client per\n   environment, a confidential web application client signing in by",
 		"sign-in redirect URI = output `members_okta_redirect_url`",
 		"its client ID in `terraform.tfvars` (`members_okta_client_id`)",
 		"issuer URL in `members_okta_issuer`",
 		"once for the organization",
 		"add the client secret as version 1 of\n   `imp-<env>-gbl-harbor-members-okta-client-secret`",
 		"`https://harbor-pr<N>.impulseframework.dev/portal/api/user/okta/callback`",
+		"Where a client is made for tst, each pull request's environment\n   signs in through it too: add its callback,",
+		"sign-in redirect URIs before signing in there.",
 	}
+	const (
+		// sameClient is what the pull-request sentence does not say: a pull request signs
+		// in through a client made for the first environment, where one is made.
+		sameClient = "signs in through the same"
+		// organizations is what the opening does not say: the provider is the customer's
+		// who makes the client, the organization's only for an application of its own.
+		organizations = "organization's own OpenID Connect provider"
+	)
 	tests := []struct {
 		name      string
 		authority string
 		want      []string
 		wantNot   []string
 	}{
-		{name: "the application's authority", authority: app.AuthorityApplication, want: common, wantNot: []string{rolesClaim, "front-channel logout"}},
-		{name: "the provider's authority", authority: app.AuthorityDirectory, want: append(slices.Clone(common), rolesClaim)},
+		{name: "the application's authority", authority: app.AuthorityApplication, want: common, wantNot: []string{rolesClaim, "front-channel logout", sameClient, organizations}},
+		{name: "the provider's authority", authority: app.AuthorityDirectory, want: append(slices.Clone(common), rolesClaim), wantNot: []string{sameClient, organizations}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -288,6 +478,65 @@ func TestIdentityProviderHandStep(t *testing.T) {
 			for _, wantNot := range tt.wantNot {
 				if strings.Contains(step, wantNot) {
 					t.Errorf("the step carries %q:\n%s", wantNot, step)
+				}
+			}
+		})
+	}
+}
+
+// TestFirstEnvironmentSignIn renders the README's "Hand steps" section of an application
+// with directory methods and of one without: the first opens with the paragraph that
+// says bedrock makes no sign-in client, that the first environment and its pull requests
+// sign in through the persona provider and need no client, what still goes in before the
+// first release there, and that every environment after it takes a client of its own;
+// the second opens, as it always has, with the steps' first sentence.
+func TestFirstEnvironmentSignIn(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		fixture   string
+		placement string
+		want      []string
+		wantNot   []string
+	}{
+		{
+			name: "harbor, three directory methods", fixture: "harbor", placement: "placement.json",
+			want: []string{
+				"## Hand steps\n\nbedrock makes no sign-in client and no project to hold one",
+				"where. tst and its pull requests sign in through the persona provider",
+				"(`impulse add method <auth> persona`, with the `persona` block of `placement.json`)",
+				"needs no client there: the stack applies with the registration's client ID empty",
+				"release runs in tst with no client secret pinned",
+				"own sign-in does not work there until it has a client. One is made for\ntst only to test that sign-in itself: whoever tests it makes the client,",
+				"names a directory, not a client, and goes in before the first release in\ntst all the same. Every environment after tst, production\nand any before it, takes a client of its own.",
+				"takes a client of its own.\n\nPer environment, after the first apply.",
+			},
+			wantNot: []string{"identity gateway"},
+		},
+		{
+			name: "beacon, no directory method", fixture: "beacon", placement: "placement-beacon.json",
+			want:    []string{"## Hand steps\n\nPer environment, after the first apply."},
+			wantNot: []string{"bedrock makes no sign-in client", "needs no client there"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			files, err := Render(deriveFixture(t, tt.fixture, tt.placement))
+			if err != nil {
+				t.Fatalf("Render() error = %v", err)
+			}
+			readme := stackReadme(files)
+			for _, want := range tt.want {
+				if !strings.Contains(readme, want) {
+					t.Errorf("the README lacks %q", want)
+				}
+			}
+			for _, wantNot := range tt.wantNot {
+				if strings.Contains(readme, wantNot) {
+					t.Errorf("the README carries %q", wantNot)
 				}
 			}
 		})

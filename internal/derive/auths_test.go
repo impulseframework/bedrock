@@ -450,9 +450,9 @@ func TestProviderIssuerRole(t *testing.T) {
 
 // TestTenantSlot holds a Microsoft registration to a read tenant shape and its settings
 // to that shape: a tenant id setting goes with one tenant, a tenants setting with listed
-// tenants, a shape the scan did not read is refused, and either setting beside another shape is refused naming the registration's file and
-// line. A shape the scan did not read is held to nothing, and so is a shape declaring
-// neither setting.
+// tenants, and a shape the scan did not read, or either setting beside another shape, is
+// refused naming the registration's file and line. A shape declaring neither setting is
+// held to nothing.
 func TestTenantSlot(t *testing.T) {
 	t.Parallel()
 
@@ -525,6 +525,116 @@ func TestTenantSlot(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatalf("tenantSlot() error = %v", err)
+			}
+		})
+	}
+}
+
+// TestWorkspaceSlot refuses a Google registration whose Workspace shape the scan did not
+// read, naming the registration's file and line and its slot function, and holds every
+// read shape, and every method that is not Google's, to nothing.
+func TestWorkspaceSlot(t *testing.T) {
+	t.Parallel()
+
+	registration := &app.Method{File: "pkg/auth/staff/directory.go", Line: 75, Kind: app.MethodGoogle, Name: "directory"}
+	tests := []struct {
+		name       string
+		kind       string
+		method     string
+		workspaces string
+		accounts   bool
+		wantErr    string
+	}{
+		{name: "one Workspace", kind: app.MethodGoogle, workspaces: app.WorkspacesOne},
+		{name: "listed Workspaces", kind: app.MethodGoogle, workspaces: app.WorkspacesListed},
+		{name: "any Workspace", kind: app.MethodGoogle, workspaces: app.WorkspacesAny},
+		{name: "any Workspace and any Google account", kind: app.MethodGoogle, workspaces: app.WorkspacesAny, accounts: true},
+		{name: "any Google account alone", kind: app.MethodGoogle, workspaces: app.WorkspacesAccounts, accounts: true},
+		{
+			name:    "a shape the scan did not read is refused",
+			kind:    app.MethodGoogle,
+			wantErr: "pkg/auth/staff/directory.go:75: the staff auth's directory registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := directorySlot(settings)), from google.Workspace, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field",
+		},
+		{
+			name:    "the refusal names the registration's slot function",
+			kind:    app.MethodGoogle,
+			method:  "staff-google",
+			wantErr: "the staff auth's staff-google registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := staffGoogleSlot(settings))",
+		},
+		{name: "a Microsoft registration", kind: app.MethodAzure},
+		{name: "an identity provider's registration", kind: app.MethodOIDC},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			name := tt.method
+			if name == "" {
+				name = "directory"
+			}
+			method := Method{Auth: "staff", Name: name, Kind: tt.kind, Authority: app.AuthorityApplication, Workspaces: tt.workspaces, GoogleAccounts: tt.accounts}
+			err := method.workspaceSlot(registration)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("workspaceSlot() error = %v, wantErr %q", err, tt.wantErr)
+				}
+
+				return
+			}
+			if err != nil {
+				t.Fatalf("workspaceSlot() error = %v", err)
+			}
+		})
+	}
+}
+
+// TestRegisteredMethod copies whom a registration admits, as the scan read it, onto the
+// Method: a Microsoft registration's tenant shape and personal accounts, a Google
+// registration's Workspace shape and any Google account, and nothing for a Google
+// registration whose shape the scan did not read, which the derivation then refuses
+// (workspaceSlot).
+func TestRegisteredMethod(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		registration app.Method
+		want         Method
+	}{
+		{
+			name:         "any Workspace and any Google account",
+			registration: app.Method{Kind: app.MethodGoogle, Name: "directory", Authority: app.AuthorityApplication, Workspaces: app.WorkspacesAny, GoogleAccounts: true},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodGoogle, Authority: app.AuthorityApplication, Workspaces: app.WorkspacesAny, GoogleAccounts: true},
+		},
+		{
+			name:         "one Workspace",
+			registration: app.Method{Kind: app.MethodGoogle, Name: "directory", Authority: app.AuthorityDirectory, Workspaces: app.WorkspacesOne},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodGoogle, Authority: app.AuthorityDirectory, Workspaces: app.WorkspacesOne},
+		},
+		{
+			name:         "a Google registration with no shape read",
+			registration: app.Method{Kind: app.MethodGoogle, Name: "directory", Authority: app.AuthorityApplication},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodGoogle, Authority: app.AuthorityApplication},
+		},
+		{
+			name:         "one tenant and personal accounts",
+			registration: app.Method{Kind: app.MethodAzure, Name: "directory", Authority: app.AuthorityApplication, Tenants: app.TenantsOne, PersonalAccounts: true},
+			want:         Method{Auth: "staff", Name: "directory", Kind: app.MethodAzure, Authority: app.AuthorityApplication, Tenants: app.TenantsOne, PersonalAccounts: true},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := registeredMethod("staff", &tt.registration)
+			if got.Auth != tt.want.Auth || got.Name != tt.want.Name || got.Kind != tt.want.Kind || got.Authority != tt.want.Authority {
+				t.Errorf("registeredMethod() = %s/%s %s %s, want %s/%s %s %s", got.Auth, got.Name, got.Kind, got.Authority, tt.want.Auth, tt.want.Name, tt.want.Kind, tt.want.Authority)
+			}
+			if got.Tenants != tt.want.Tenants || got.PersonalAccounts != tt.want.PersonalAccounts {
+				t.Errorf("registeredMethod() tenants %q, personal accounts %t; want %q, %t", got.Tenants, got.PersonalAccounts, tt.want.Tenants, tt.want.PersonalAccounts)
+			}
+			if got.Workspaces != tt.want.Workspaces || got.GoogleAccounts != tt.want.GoogleAccounts {
+				t.Errorf("registeredMethod() workspaces %q, Google accounts %t; want %q, %t", got.Workspaces, got.GoogleAccounts, tt.want.Workspaces, tt.want.GoogleAccounts)
 			}
 		})
 	}
