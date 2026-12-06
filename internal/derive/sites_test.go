@@ -302,7 +302,11 @@ func TestSitePublicURL(t *testing.T) {
 			}
 			m, err := Derive(a, fixturePlacement(t, "placement-lantern.json"))
 			if tt.wantErr != "" {
-				line := strings.Count(content[:strings.Index(content, tt.fields)], "\n") + 1
+				at := strings.Index(content, tt.fields)
+				if at < 0 {
+					t.Fatalf("%s declares no %q", dataFile, tt.fields)
+				}
+				line := strings.Count(content[:at], "\n") + 1
 				want := fmt.Sprintf("%s:%d: %s", dataFile, line, tt.wantErr)
 				if err == nil || !strings.Contains(err.Error(), want) {
 					t.Fatalf("Derive() error = %v, want %q", err, want)

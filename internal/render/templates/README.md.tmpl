@@ -494,7 +494,7 @@ above them.
 {{- end}}
 {{- range .Sites}}
 {{- if .PublicURL}}
-| `{{.PublicURL.Name}}` | {{.PublicURL.Level}} | `https://<{{if $.MultiSite}}the {{.Name}} site's first hostname{{else}}first hostname{{end}}>`, the same on every process | yes | yes |{{if $.Jobs}} {{if $.JobsReadsData}}yes{{end}} |{{end}}
+| `{{.PublicURL.Name}}` | {{.PublicURL.Level}} | `https://{{if $.MultiSite}}<the {{.Name}} site's first hostname>{{else}}<first hostname>{{end}}`, the same on every process | yes | yes |{{if $.Jobs}} {{if $.JobsReadsData}}yes{{end}} |{{end}}
 {{- end}}
 {{- end}}
 {{- if .Mailbox}}
