@@ -1160,13 +1160,32 @@ pull request's.
 
 ## Hand steps
 
+bedrock makes no sign-in client and no project to hold one: it takes each client's
+ID and secret, and each registration's step below says who makes its client and
+where. tst and its pull requests sign in through the persona provider
+(`impulse add method <auth> persona`, with the `persona` block of `placement.json`),
+the organization's staff and a customer's people alike, so a registration below
+needs no client there: the stack applies with the registration's client ID empty, a
+release runs in tst with no client secret pinned, and the registration's
+own sign-in does not work there until it has a client. One is made for
+tst only to test that sign-in itself: whoever tests it makes the client,
+set up as the step says, and its ID and secret go in the same way. What a step sets
+once for the organization (a tenant, the Workspaces, an identity provider's issuer)
+names a directory, not a client, and goes in before the first release in
+tst all the same. Every environment after tst, production
+and any before it, takes a client of its own.
+
 Per environment, after the first apply. The steps that say so come before the first
 release there:
 
-1. In the Microsoft Entra admin center, for the members auth's directory registration: one app
-   registration per environment (Identity > Applications > App registrations >
-   New registration), supported account types
-   **Single tenant only**, the entry naming your tenant
+1. In the Microsoft Entra admin center, for the members auth's directory registration:
+   the app registration is made by the customer whose tenant this
+   registration admits, in that tenant (for an application of the
+   organization's own, the organization is that customer);
+   bedrock makes no app registration, and takes its client ID and secret. One
+   app registration per environment (Identity > Applications > App
+   registrations > New registration), supported account types
+   **Single tenant only**, the entry naming that tenant
    ("Accounts in this organizational directory only" in the admin center's earlier wording), platform
    Web with the redirect URI = output `members_directory_redirect_url` and the
    front-channel logout URL = output `members_directory_logout_url`; then Certificates &
@@ -1181,16 +1200,19 @@ release there:
    `members_directory_administered_tenants` (comma-separated, once for the
    organization): its sign-ins then carry the tenant's second factor and are
    asked for no sign-in code, where every other sign-in is asked for the code.
-   In tst, each pull request's environment signs in through the same
-   registration: add its callback,
+   Where an app registration is made for tst, each pull request's
+   environment signs in through it too: add its callback,
    `https://harbor-pr<N>.impulseframework.dev/portal/api/user/directory/callback`, to the
-   registration's redirect URIs before signing in there, until the organization
-   runs a test identity gateway.
-2. At the identity provider, for the members auth's okta registration: one client per
-   environment at the organization's own OpenID Connect provider (an Okta, a
-   Keycloak, or Google used as a plain OpenID Connect provider), a confidential
-   web application client signing in by authorization code, with a client
-   secret, and the sign-in redirect URI = output `members_okta_redirect_url`. Put
+   registration's redirect URIs before signing in there.
+2. At the identity provider, for the members auth's okta registration:
+   the client is made by the customer whose OpenID Connect provider this
+   registration signs in through (an Okta, a Keycloak, or Google used as a
+   plain OpenID Connect provider), at that provider (for an application of the
+   organization's own, the organization is that customer);
+   bedrock makes no client, and takes its client ID and secret. One client per
+   environment, a confidential web application client signing in by
+   authorization code, with a client secret, and the
+   sign-in redirect URI = output `members_okta_redirect_url`. Put
    its client ID in `terraform.tfvars` (`members_okta_client_id`) and the provider's
    issuer URL in `members_okta_issuer` (once for the organization; an `https` URL,
    as Google's `https://accounts.google.com`: the plan refuses an `http` one), and
@@ -1201,16 +1223,23 @@ release there:
    people no link made so far knows; the session library refuses a missing or
    malformed one at construction, so the first release in an environment waits
    on it.
-   In tst, each pull request's environment signs in through the same
-   client: add its callback,
+   Where a client is made for tst, each pull request's environment
+   signs in through it too: add its callback,
    `https://harbor-pr<N>.impulseframework.dev/portal/api/user/okta/callback`, to the client's
-   sign-in redirect URIs before signing in there, until the organization runs a
-   test identity gateway.
-3. In the Google Cloud console, in the environment project, for the staff auth's directory registration:
-   first the project's consent screen, if the organization has not configured
-   it there yet (APIs & Services > OAuth consent screen, audience **Internal**,
-   so only the organization's own users sign in; one per project, shared by
-   every application's client in it). Then APIs & Services > Credentials >
+   sign-in redirect URIs before signing in there.
+3. In the Google Cloud console, for the staff auth's directory registration:
+   the client is made by the customer whose Workspace this registration
+   admits, in a project of that customer's own Google Cloud organization (for
+   an application of the organization's own, the organization is that
+   customer); bedrock makes neither the project nor the client, and takes the
+   client's ID and secret. First that project's consent screen (APIs &
+   Services > OAuth consent screen; a project has one), with the audience
+   **Internal**, so Google lets through only the accounts of that Google Cloud
+   organization.
+   Where the Workspace is a customer's, put its domain in `terraform.tfvars`
+   (`staff_directory_hosted_domain`), which stands at the organization's own,
+   `impulseframework.com`, until then.
+   Then APIs & Services > Credentials >
    Create credentials > OAuth client ID, type Web application, authorized
    redirect URI = output `staff_directory_redirect_url`. Put the client ID in
    `terraform.tfvars` (`staff_directory_client_id`), and add the client secret as version 1 of
@@ -1220,23 +1249,23 @@ release there:
    (comma-separated, once for the organization): its sign-ins then carry the
    Workspace's second factor and are asked for no sign-in code, where every
    other sign-in is asked for the code.
-   In tst, each pull request's environment signs in through the same
-   client: add its callback,
+   Where a client is made for tst, each pull request's environment
+   signs in through it too: add its callback,
    `https://harbor-pr<N>.impulseframework.dev/api/user/directory/callback`, to the client's
-   authorized redirect URIs before signing in there, until the organization
-   runs a test identity gateway.
-   The role-groups read needs no step of its own: the sign-in reads a person's
-   groups through the Cloud Identity Groups API with their own sign-in token,
-   and 1-org enables that API in the environment project. Google charges a
-   call made with a person's token to the project that owns the OAuth client,
-   not to the one the application runs in, which is why the client belongs in
-   the environment project; a client created in any other project needs the
-   Cloud Identity API enabled there too, or every sign-in fails at the
-   callback (a 403 from Google, while the screen blames the application). The
-   groups themselves are made in the Workspace Admin console, each set so that
-   its members can view its member list (the infrastructure repository's
-   README, "The role groups"). If the role groups
-   are nested, set `staff_directory_group_lookup = "nested"` in `terraform.tfvars`.
+   authorized redirect URIs before signing in there.
+   The role-groups read needs the Cloud Identity API enabled in the project
+   that owns the client: the sign-in reads a person's groups through the Cloud
+   Identity Groups API with their own sign-in token, and Google charges a call
+   made with a person's token to the project that owns the OAuth client, not
+   to the one the application runs in. Without the API enabled there, every
+   sign-in fails at the callback (a 403 from Google, while the screen blames
+   the application). The groups themselves are made in the Workspace whose
+   people they hold, by the customer who makes the client, in that customer's
+   own Admin console (for an application of the organization's own, the
+   organization is that customer), each set so that its members can view its
+   member list (the infrastructure repository's README, "The role groups"). If
+   the role groups are nested, set `staff_directory_group_lookup = "nested"` in
+   `terraform.tfvars`.
 4. In the Google Workspace Admin console, once for the organization: a mailbox the
    application sends its mail as (a no-reply address of the organization's domain),
    with 2-step verification turned on and an app password generated for it, and the

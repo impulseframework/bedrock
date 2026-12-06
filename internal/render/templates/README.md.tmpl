@@ -1281,16 +1281,43 @@ pull request's.
 
 ## Hand steps
 
+{{if .Directory -}}
+bedrock makes no sign-in client and no project to hold one: it takes each client's
+ID and secret, and each registration's step below says who makes its client and
+where. {{.Integration}} and its pull requests sign in through the persona provider
+(`impulse add method <auth> persona`, with the `persona` block of `placement.json`),
+the organization's staff and a customer's people alike, so a registration below
+needs no client there: the stack applies with the registration's client ID empty, a
+release runs in {{.Integration}} with no client secret pinned, and the registration's
+own sign-in does not work there until it has a client. One is made for
+{{.Integration}} only to test that sign-in itself: whoever tests it makes the client,
+set up as the step says, and its ID and secret go in the same way. What a step sets
+once for the organization (a tenant, the Workspaces, an identity provider's issuer)
+names a directory, not a client, and goes in before the first release in
+{{.Integration}} all the same. Every environment after {{.Integration}}, production
+and any before it, takes a client of its own.
+
+{{end -}}
 Per environment, after the first apply. The steps that say so come before the first
 release there:
 
 {{range .Methods -}}
 {{$m := . -}}
 {{if .Microsoft -}}
-{{.Step}}. In the Microsoft Entra admin center, for {{.Label}}: one app
-   registration per environment (Identity > Applications > App registrations >
-   New registration), supported account types
-   **{{.AccountType.Label}}**{{if .OneTenant}}, the entry naming your tenant{{end}}
+{{.Step}}. In the Microsoft Entra admin center, for {{.Label}}:
+{{- if .OneTenant}}
+   the app registration is made by the customer whose tenant this
+   registration admits, in that tenant (for an application of the
+   organization's own, the organization is that customer);
+{{- else}}
+   the app registration is made in the customer's own tenant, or by the
+   organization in a tenant of its own for this application, and it is open
+   to accounts outside the tenant it is made in;
+{{- end}}
+   bedrock makes no app registration, and takes its client ID and secret. One
+   app registration per environment (Identity > Applications > App
+   registrations > New registration), supported account types
+   **{{.AccountType.Label}}**{{if .OneTenant}}, the entry naming that tenant{{end}}
    ("{{.AccountType.Former}}" in the admin center's earlier wording), platform
    Web with the redirect URI = output `{{.Var "REDIRECT_URL"}}` and the
    front-channel logout URL = output `{{.Var "LOGOUT_URL"}}`; then Certificates &
@@ -1312,17 +1339,20 @@ release there:
    `https://login.microsoftonline.com/<that tenant's id>/adminconsent?client_id=<the client id>`,
    or a user of that tenant consents at their first sign-in where the tenant allows it.
 {{- end}}
-   In {{$.Integration}}, each pull request's environment signs in through the same
-   registration: add its callback,
+   Where an app registration is made for {{$.Integration}}, each pull request's
+   environment signs in through it too: add its callback,
    `https://{{$.App}}-pr<N>.{{$.P.AppsDomain}}{{.Callback.Path}}`, to the
-   registration's redirect URIs before signing in there, until the organization
-   runs a test identity gateway.
+   registration's redirect URIs before signing in there.
 {{else if .IdentityProvider -}}
-{{.Step}}. At the identity provider, for {{.Label}}: one client per
-   environment at the organization's own OpenID Connect provider (an Okta, a
-   Keycloak, or Google used as a plain OpenID Connect provider), a confidential
-   web application client signing in by authorization code, with a client
-   secret, and the sign-in redirect URI = output `{{.Var "REDIRECT_URL"}}`. Put
+{{.Step}}. At the identity provider, for {{.Label}}:
+   the client is made by the customer whose OpenID Connect provider this
+   registration signs in through (an Okta, a Keycloak, or Google used as a
+   plain OpenID Connect provider), at that provider (for an application of the
+   organization's own, the organization is that customer);
+   bedrock makes no client, and takes its client ID and secret. One client per
+   environment, a confidential web application client signing in by
+   authorization code, with a client secret, and the
+   sign-in redirect URI = output `{{.Var "REDIRECT_URL"}}`. Put
    its client ID in `terraform.tfvars` (`{{.Var "CLIENT_ID"}}`) and the provider's
    issuer URL in `{{.Var "ISSUER"}}` (once for the organization; an `https` URL,
    as Google's `https://accounts.google.com`: the plan refuses an `http` one), and
@@ -1339,17 +1369,46 @@ release there:
    and refuses a sign-in naming none the auth's role file defines, so set the
    provider up to send that claim before anyone signs in.
 {{- end}}
-   In {{$.Integration}}, each pull request's environment signs in through the same
-   client: add its callback,
+   Where a client is made for {{$.Integration}}, each pull request's environment
+   signs in through it too: add its callback,
    `https://{{$.App}}-pr<N>.{{$.P.AppsDomain}}{{.Callback.Path}}`, to the client's
-   sign-in redirect URIs before signing in there, until the organization runs a
-   test identity gateway.
+   sign-in redirect URIs before signing in there.
 {{else -}}
-{{.Step}}. In the Google Cloud console, in the environment project, for {{.Label}}:
-   first the project's consent screen, if the organization has not configured
-   it there yet (APIs & Services > OAuth consent screen, audience **Internal**,
-   so only the organization's own users sign in; one per project, shared by
-   every application's client in it). Then APIs & Services > Credentials >
+{{.Step}}. In the Google Cloud console, for {{.Label}}:
+{{- if eq .ConsentAudience "External"}}
+   the client is made in a Google Cloud project of the customer's own, or in
+   one the organization makes by hand for this application; bedrock makes
+   neither the project nor the client, and takes the client's ID and secret.
+   First that project's consent screen (APIs & Services > OAuth consent
+   screen; a project has one, so a client that needs Internal is made in
+   another project), with the audience **{{.ConsentAudience}}**. This registration admits
+   {{.GoogleAdmits}}, and at an Internal consent screen
+   Google refuses an account outside the project's own Google Cloud
+   organization (its `org_internal` error) before the application is reached.
+   With the audience External, whether the consent screen's publishing status
+   is Testing or In production, Google lets any Google account through a
+   sign-in that asks only for the person's name, email address and profile, as
+   this registration's does; the application then admits whom the registration
+   admits. Testing holds to the accounts listed on the consent screen as
+   test users (up to 100) only a sign-in that asks Google for more than those
+   three, which this registration's never does (Google's help page "Manage
+   App Audience" has the rules of each status).
+{{- else}}
+   the client is made by the customer whose Workspace this registration
+   admits, in a project of that customer's own Google Cloud organization (for
+   an application of the organization's own, the organization is that
+   customer); bedrock makes neither the project nor the client, and takes the
+   client's ID and secret. First that project's consent screen (APIs &
+   Services > OAuth consent screen; a project has one), with the audience
+   **{{.ConsentAudience}}**, so Google lets through only the accounts of that Google Cloud
+   organization.
+{{- with .Setting "HostedDomain"}}
+   Where the Workspace is a customer's, put its domain in `terraform.tfvars`
+   (`{{$m.Var "HOSTED_DOMAIN"}}`), which stands at the organization's own,
+   `{{$.P.HostedDomain}}`, until then.
+{{- end}}
+{{- end}}
+   Then APIs & Services > Credentials >
    Create credentials > OAuth client ID, type Web application, authorized
    redirect URI = output `{{.Var "REDIRECT_URL"}}`. Put the client ID in
    `terraform.tfvars` (`{{.Var "CLIENT_ID"}}`){{if .Slot}}, the Workspaces it admits,
@@ -1364,24 +1423,24 @@ release there:
    Workspace's second factor and are asked for no sign-in code, where every
    other sign-in is asked for the code.
 {{- end}}
-   In {{$.Integration}}, each pull request's environment signs in through the same
-   client: add its callback,
+   Where a client is made for {{$.Integration}}, each pull request's environment
+   signs in through it too: add its callback,
    `https://{{$.App}}-pr<N>.{{$.P.AppsDomain}}{{.Callback.Path}}`, to the client's
-   authorized redirect URIs before signing in there, until the organization
-   runs a test identity gateway.
+   authorized redirect URIs before signing in there.
 {{- if .Groups}}
-   The role-groups read needs no step of its own: the sign-in reads a person's
-   groups through the Cloud Identity Groups API with their own sign-in token,
-   and 1-org enables that API in the environment project. Google charges a
-   call made with a person's token to the project that owns the OAuth client,
-   not to the one the application runs in, which is why the client belongs in
-   the environment project; a client created in any other project needs the
-   Cloud Identity API enabled there too, or every sign-in fails at the
-   callback (a 403 from Google, while the screen blames the application). The
-   groups themselves are made in the Workspace Admin console, each set so that
-   its members can view its member list (the infrastructure repository's
-   README, "The role groups"). If the role groups
-   are nested, set `{{.Var "GROUP_LOOKUP"}} = "nested"` in `terraform.tfvars`.
+   The role-groups read needs the Cloud Identity API enabled in the project
+   that owns the client: the sign-in reads a person's groups through the Cloud
+   Identity Groups API with their own sign-in token, and Google charges a call
+   made with a person's token to the project that owns the OAuth client, not
+   to the one the application runs in. Without the API enabled there, every
+   sign-in fails at the callback (a 403 from Google, while the screen blames
+   the application). The groups themselves are made in the Workspace whose
+   people they hold, by the customer who makes the client, in that customer's
+   own Admin console (for an application of the organization's own, the
+   organization is that customer), each set so that its members can view its
+   member list (the infrastructure repository's README, "The role groups"). If
+   the role groups are nested, set `{{.Var "GROUP_LOOKUP"}} = "nested"` in
+   `terraform.tfvars`.
 {{- end}}
 {{end -}}
 {{end -}}

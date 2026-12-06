@@ -156,9 +156,8 @@ applies would, and left no person with a grant to trim:
    by API: a root organization has no layers ("The GitHub Apps' keys" below).
 
 Nothing on the billing account stays by hand: the spend budget is the
-creation's ("The spend budget" below). The consent screen of each environment
-project and the role groups follow as the root `README.md` says ("Created by
-the root organization" there).
+creation's ("The spend budget" below). The role groups follow as the root
+`README.md` says ("Created by the root organization" there).
 
 `bedrock org check`, run with Google credentials that read the projects' and
 folders' IAM policies, lists each grant of a person's it finds (a person's

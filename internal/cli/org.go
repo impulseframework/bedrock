@@ -79,7 +79,7 @@ project, that plan the layers on a pull request and apply them on the merge, run
 org plan and bedrock org apply. It then prints the hand steps, each opening with the place
 it happens: a hosting organization is created by its root organization (bedrock org create
 there, then the merge), so its steps are what comes before the record (the team groups) and
-after the creation (the consent screen, the role groups). From then on the
+after the creation (the role groups). From then on the
 triggers plan every layer on a pull request and apply it on the merge, as the layer's own
 identity. A root organization is not rendered here: bedrock org bootstrap makes it, placement
 and files, in one run.
@@ -190,10 +190,12 @@ happens:
      in placement.json (teamGroups: a group's address each; production's is not the first
      environment's), whose members approve the environment's releases and ask for its
      entitlements; nothing else names a person. For each application, before its first
-     sign-in, its role groups (<group prefix><role>@%s), each created with "Who can view
-     members" set so that its members can: the sign-in reads a person's groups with the
-     person's own token, and Google leaves out a group whose member list the person may not
-     view.
+     sign-in, its role groups, each in the Workspace whose people it holds: here
+     (<group prefix><role>@%s) for this organization's own people, and in a customer's own
+     Admin console, made by the customer, for a customer's people. Each is created with
+     "Who can view members" set so that its members can: the sign-in reads a person's
+     groups with the person's own token, and Google leaves out a group whose member list
+     the person may not view.
      On GitHub, nothing: the organization %s, its Bot Account (%s), the release, deployer
      and infrastructure apps with their keys and the Cloud Build authorization are the root
      organization's, recorded in its placement.json, and this placement names the same
@@ -223,9 +225,6 @@ happens:
      identity; then the creating identity's grants off everything it made, and a pull
      request in the root organization's repository that records the folder. Nothing of the
      organization's sits at the organization node, and nobody applies by hand.
-  3. In each environment project's Google Cloud console, before the first application's
-     OAuth client is made there: the consent screen (APIs & Services, OAuth consent
-     screen), with the audience Internal, the organization's own users.
 From then on the two Cloud Build triggers in the boot project (%s and %s)
 apply every layer: a pull request plans the layers it touches as their plan identities and
 posts the plans on it, the merge applies them as their apply identities, in layer order. The

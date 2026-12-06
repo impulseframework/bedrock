@@ -452,7 +452,7 @@ variable "members_okta_issuer" {
     The issuer URL of the identity provider the members auth's okta registration signs in through
     (APP_MEMBERS_OKTA_ISSUER, dataConfig.MembersOktaIssuer): the provider's configuration is
     read at <issuer>/.well-known/openid-configuration, and every sign-in's token
-    must carry it. It names the organization's provider, once for the
+    must carry it. It names that provider, once for the
     organization: another issuer is another provider, whose people no link made
     so far knows. The session library refuses a missing or malformed one when the
     registration is made, at construction, so every data-level process carries it
@@ -473,9 +473,10 @@ variable "staff_directory_client_id" {
   description = <<-EOT
     Per environment, the client ID of the staff auth's directory registration with Google
     (APP_STAFF_DIRECTORY_CLIENT_ID, pkg/config/data.go dataConfig.StaffDirectoryClientID).
-    Created by hand in the environment project's console (APIs & Services >
-    Credentials > OAuth client ID, Web application) with the redirect URI this
-    stack outputs as staff_directory_redirect_url.
+    Created by hand in the Google Cloud console (APIs & Services > Credentials >
+    OAuth client ID, Web application), by whom and in which project the README
+    says ("Hand steps"), with the redirect URI this stack outputs as
+    staff_directory_redirect_url.
     The client ID is public; its secret goes into the staff-directory-client-secret
     container. Empty until registered.
   EOT
@@ -488,7 +489,7 @@ variable "staff_directory_client_id" {
 }
 
 variable "staff_directory_group_lookup" {
-  description = "How far the groups read of the staff auth's directory registration reaches (APP_STAFF_DIRECTORY_GROUP_LOOKUP, dataConfig.StaffDirectoryGroupLookup): direct reads the Google Groups the person is a direct member of; nested climbs from those to the groups they are in, level by level, for a directory that nests its role groups. The read runs with the person's own sign-in token through the Cloud Identity Groups API, which 1-org enables in the environment project."
+  description = "How far the groups read of the staff auth's directory registration reaches (APP_STAFF_DIRECTORY_GROUP_LOOKUP, dataConfig.StaffDirectoryGroupLookup): direct reads the Google Groups the person is a direct member of; nested climbs from those to the groups they are in, level by level, for a directory that nests its role groups. The read runs with the person's own sign-in token through the Cloud Identity Groups API, which the project that owns the OAuth client must have enabled (README, \"Hand steps\")."
   type        = string
   default     = "direct"
 
