@@ -272,6 +272,11 @@ type dataConfig struct {
 	// auths mail opens the login page under it.
 	PublicURL string `env:"APP_PUBLIC_URL,required"`
 
+	// PublicURLConsole and PublicURLPortal are each site's address, the same on every
+	// process; the links of an auth one site alone signs in open the login page under it.
+	PublicURLConsole string `env:"APP_PUBLIC_URL_CONSOLE,required"`
+	PublicURLPortal  string `env:"APP_PUBLIC_URL_PORTAL,required"`
+
 	// MailMailbox and MailAppPassword send the auths' mail through the Google Workspace
 	// SMTP relay as the mailbox; unset outside development, the application does not start.
 	MailMailbox     string `env:"APP_MAIL_MAILBOX"`

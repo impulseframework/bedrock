@@ -441,8 +441,17 @@ locals {
 {{- if .PublicURL}}
     # {{.PublicURL.Declaration}}: the application's address as a browser reaches it, the
     # canonical hostname{{if .MultiSite}} of the first site (each site's service carries its own,
-    # site_env){{end}}; every link the auths mail opens the login page under it.
+    # site_env){{end}}; a link an auth mails opens the login page under it.
     {{.PublicURL.Name}} = "https://${local.hostnames[0]}"
+{{- end}}
+{{- range .Sites}}
+{{- if .PublicURL}}
+    # {{.PublicURL.Declaration}}: the {{.Name}} site's address as a browser reaches it, its
+    # canonical hostname, the same on every process; the links of an auth that the
+    # {{.Name}} site signs in, and not every site, open the login page under it
+    # whichever process mails them.
+    {{.PublicURL.Name}} = "https://${local.{{if $.MultiSite}}site_hostnames["{{.Name}}"]{{else}}hostnames{{end}}[0]}"
+{{- end}}
 {{- end}}
 {{- if .Mailbox}}
     # {{.Mailbox.Declaration}}: the Google Workspace mailbox the auths' mail is sent as
@@ -514,7 +523,7 @@ locals {
 
   # Each site's own variables (cloud-run.tf): the bundle the image holds for it
   # (site_settings){{if .PublicURL}} and its address as a browser reaches it, the site's canonical
-  # hostname, which every link its auths mail opens under{{end}}.
+  # hostname, which a link an auth mails opens under{{end}}.
   site_env = { for site in local.sites : site => merge(local.site_settings[site].env{{if .PublicURL}}, { {{.PublicURL.Name}} = "https://${local.site_hostnames[site][0]}" }{{end}}) }
 {{- end}}
 {{- if .Jobs}}

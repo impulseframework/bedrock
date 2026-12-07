@@ -362,6 +362,8 @@ above them.
 | `APP_FIREBASE_API_KEY` | data | the Firebase web API key | yes | yes |
 | `APP_STAFF_ADMINISTRATOR` | data | `var.staff_administrator[env]` | yes | yes |
 | `APP_PUBLIC_URL` | data | `https://<first hostname>`, each site's own on its service | yes | yes |
+| `APP_PUBLIC_URL_CONSOLE` | data | `https://<the console site's first hostname>`, the same on every process | yes | yes |
+| `APP_PUBLIC_URL_PORTAL` | data | `https://<the portal site's first hostname>`, the same on every process | yes | yes |
 | `APP_MAIL_MAILBOX` | data | `var.mail_mailbox` | yes | yes |
 | `APP_SCHEDULER_INVOKER` | none, the framework reads it | the scheduler's invoker identity, unset in a pull-request stack | yes | |
 | `APP_COOKIE_KEY`, `APP_MAIL_APP_PASSWORD` | data | secret, at the pinned version | yes | |
