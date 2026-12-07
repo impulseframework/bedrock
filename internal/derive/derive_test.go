@@ -1791,6 +1791,57 @@ func TestDeriveRefusesUnreadWorkspaces(t *testing.T) {
 	}
 }
 
+// TestDeriveReadsListedSettings holds that bedrock reads a Google registration whose
+// slot function hands the session library the deployment's list of Workspaces, as impulse
+// writes a listed slot (google.ListedWorkspaces): the registration admits listed
+// Workspaces. bedrock reads the slot through impulse's scan, so the impulse its go.mod
+// requires has to know the function.
+func TestDeriveReadsListedSettings(t *testing.T) {
+	t.Parallel()
+
+	const (
+		directoryFile = "pkg/auth/staff/directory.go"
+		oneWorkspace  = "\treturn google.Workspace(DirectoryRegistration, settings.Directory.HostedDomain).Administered(settings.Directory.AdministeredWorkspaces)\n"
+		listed        = "\treturn google.ListedWorkspaces(settings.Directory.Workspaces).Administered(settings.Directory.AdministeredWorkspaces)\n"
+	)
+	dir := filepath.Join(t.TempDir(), "app")
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "harbor"))); err != nil {
+		t.Fatalf("os.CopyFS() error = %v", err)
+	}
+	file := filepath.Join(dir, directoryFile)
+	src, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listedSrc := strings.Replace(string(src), oneWorkspace, listed, 1)
+	if listedSrc == string(src) {
+		t.Fatalf("%s's slot function does not return the one Workspace as impulse writes it", directoryFile)
+	}
+	if err := os.WriteFile(file, []byte(listedSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.Discover(dir)
+	if err != nil {
+		t.Fatalf("app.Discover() error = %v", err)
+	}
+	model, err := Derive(a, testPlacement(t))
+	if err != nil {
+		t.Fatalf("Derive() error = %v", err)
+	}
+	for _, auth := range model.Auths {
+		for _, m := range auth.Methods {
+			if auth.Name == "staff" && m.Name == "directory" {
+				if m.Workspaces != app.WorkspacesListed {
+					t.Errorf("the staff auth's directory registration admits %q, want %q", m.Workspaces, app.WorkspacesListed)
+				}
+
+				return
+			}
+		}
+	}
+	t.Fatal("Derive() found no directory registration on the staff auth")
+}
+
 func TestPlacementRestore(t *testing.T) {
 	t.Parallel()
 

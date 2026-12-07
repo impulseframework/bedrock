@@ -2,9 +2,7 @@ package members
 
 import (
 	"net/http"
-	"strings"
 
-	"github.com/go-playground/errors/v5"
 	"github.com/impulseframework/impulse/access"
 	"github.com/impulseframework/impulse/session/azure"
 	"github.com/impulseframework/impulse/session/signin"
@@ -59,11 +57,8 @@ func (h *Handlers) DirectoryFrontChannelLogout() http.HandlerFunc {
 // request. The application is the authority for role membership
 // (signin.DisableRoleSync): the directory proves who someone is and the application
 // decides what they may do.
-func registerDirectory(authSession *Session, accessClient *access.Client, settings *Settings) (*azure.Method, error) {
-	tenants, err := directorySlot(settings)
-	if err != nil {
-		return nil, err
-	}
+func registerDirectory(authSession *Session, accessClient *access.Client, settings *Settings) *azure.Method {
+	tenants := directorySlot(settings)
 	_ = accessClient
 
 	return azure.SignIn(authSession, DirectoryRegistration, nil, &azure.Config{
@@ -74,34 +69,13 @@ func registerDirectory(authSession *Session, accessClient *access.Client, settin
 		RoleSync:     signin.DisableRoleSync(),
 		Accounts:     signin.MembersOfDirectory,
 		LoginURL:     settings.LoginURL,
-	}), nil
+	})
 }
 
 // directorySlot is the registration's organization slot, one tenant (TenantID), with the
 // tenants the deployment administers declared as attesting (AdministeredTenants): a
 // sign-in from one carries the tenant's own second factor, which the deployment vouches
 // for, and is not asked for the sign-in code.
-func directorySlot(settings *Settings) (azure.TenantSet, error) {
-	tenant := azure.Tenant(settings.Directory.TenantID)
-	for _, id := range parseDirectoryAdministered(settings.Directory.AdministeredTenants) {
-		if !strings.EqualFold(id, settings.Directory.TenantID) {
-			return azure.TenantSet{}, errors.Newf("DirectoryRegistration: the administered tenant %q is not the tenant admitted, %s", id, settings.Directory.TenantID)
-		}
-		tenant = tenant.Attesting()
-	}
-
-	return tenant, nil
-}
-
-// parseDirectoryAdministered reads the administered tenants from their setting: the
-// tenant ids, comma-separated, lower-cased; none for an empty setting.
-func parseDirectoryAdministered(value string) []string {
-	var ids []string
-	for _, id := range strings.Split(value, ",") {
-		if id = strings.ToLower(strings.TrimSpace(id)); id != "" {
-			ids = append(ids, id)
-		}
-	}
-
-	return ids
+func directorySlot(settings *Settings) azure.TenantSet {
+	return azure.Tenant(settings.Directory.TenantID).Administered(settings.Directory.AdministeredTenants)
 }
