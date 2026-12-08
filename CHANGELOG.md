@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.3.0](https://github.com/impulseframework/bedrock/compare/v0.2.0...v0.3.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* `bedrock render` and `bedrock check` refuse an application whose Google registration builds its Workspaces where bedrock does not read them (a method of the settings, a value built in another file); everything `impulse add method` writes is read. Build them in the registration's slot function, from `google.Workspace`, `google.AnyWorkspace`, `google.AnyGoogleAccount` and `google.Workspaces`, and name that function's result in the configuration's `Workspaces` field.
+
+### Bug Fixes
+
+* a hosting organization is no longer told to set up a consent screen in every environment project ([#32](https://github.com/impulseframework/bedrock/issues/32)) ([41cffec](https://github.com/impulseframework/bedrock/commit/41cffecde9b92edf4940c16b79a31d63b7a97692))
+* bedrock reads a Microsoft or Google sign-in whose organizations the session library reads from a setting (azure.ListedTenants, google.ListedWorkspaces), and its refusal of a sign-in it cannot read names that form ([#35](https://github.com/impulseframework/bedrock/issues/35)) ([1d8563e](https://github.com/impulseframework/bedrock/commit/1d8563eaa404b54579b6bb94aafaab695a300e9f))
+* bedrock render and bedrock check refuse a Google registration whose Workspaces they cannot read, and say where to write them ([#32](https://github.com/impulseframework/bedrock/issues/32)) ([41cffec](https://github.com/impulseframework/bedrock/commit/41cffecde9b92edf4940c16b79a31d63b7a97692))
+* bedrock render and bedrock check refuse a site address variable that names no site of the application ([#34](https://github.com/impulseframework/bedrock/issues/34)) ([6e66298](https://github.com/impulseframework/bedrock/commit/6e66298ac3106a0bc3db401662348faebe6d8edf))
+* every process is given the address of each site the code declares one for (APP_PUBLIC_URL_&lt;SITE&gt;), so an auth that one site alone signs in mails links that open that site ([#34](https://github.com/impulseframework/bedrock/issues/34)) ([6e66298](https://github.com/impulseframework/bedrock/commit/6e66298ac3106a0bc3db401662348faebe6d8edf))
+* the application README says a sign-in with no client in the first environment is left off its login page ([#34](https://github.com/impulseframework/bedrock/issues/34)) ([6e66298](https://github.com/impulseframework/bedrock/commit/6e66298ac3106a0bc3db401662348faebe6d8edf))
+* the Google hand step says the client is made in the customer's own project or one the organization makes by hand, and names the consent screen audience the registration needs: Internal for one Workspace, External for listed Workspaces, any Workspace or any Google account ([#32](https://github.com/impulseframework/bedrock/issues/32)) ([41cffec](https://github.com/impulseframework/bedrock/commit/41cffecde9b92edf4940c16b79a31d63b7a97692))
+* the hand steps say that the first environment signs in through the persona provider and needs no client ([#32](https://github.com/impulseframework/bedrock/issues/32)) ([41cffec](https://github.com/impulseframework/bedrock/commit/41cffecde9b92edf4940c16b79a31d63b7a97692))
+* the identity-provider hand step says who makes the client and at which provider ([#32](https://github.com/impulseframework/bedrock/issues/32)) ([41cffec](https://github.com/impulseframework/bedrock/commit/41cffecde9b92edf4940c16b79a31d63b7a97692))
+* the Microsoft hand step says who makes the app registration and in which tenant ([#32](https://github.com/impulseframework/bedrock/issues/32)) ([41cffec](https://github.com/impulseframework/bedrock/commit/41cffecde9b92edf4940c16b79a31d63b7a97692))
+* the steps say that role groups are made in the Workspace whose people they hold, a customer's by the customer ([#32](https://github.com/impulseframework/bedrock/issues/32)) ([41cffec](https://github.com/impulseframework/bedrock/commit/41cffecde9b92edf4940c16b79a31d63b7a97692))
+
+
+### Code Upgrade
+
+* **deps:** bedrock builds on impulse v0.7.0 ([#35](https://github.com/impulseframework/bedrock/issues/35)) ([1d8563e](https://github.com/impulseframework/bedrock/commit/1d8563eaa404b54579b6bb94aafaab695a300e9f))
+
 ## [0.2.0](https://github.com/impulseframework/bedrock/compare/v0.1.4...v0.2.0) (2026-12-03)
 
 
