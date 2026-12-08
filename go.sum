@@ -108,8 +108,8 @@ github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 h1:vzlTzzi4tHLa/JQdIE5LeXw6SEX
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0/go.mod h1:FHXQZnW5pA0txiMr3jApv9uNJzZ+7mYZd+u+PPenCFU=
 github.com/hashicorp/hcl/v2 v2.25.0 h1:HmmQVYRny4MaBo4b20TjmL46wyuUxpnMWkPZ4+NTbWk=
 github.com/hashicorp/hcl/v2 v2.25.0/go.mod h1:vR+FKETxoZAmRlHgFfKmuqivj+C4Izm/c66XkmZ3r7M=
-github.com/impulseframework/impulse v0.6.0 h1:imHk5dERnWnYoIoy4G5yv70k/O/9MA3BEGgWrDS6EzY=
-github.com/impulseframework/impulse v0.6.0/go.mod h1:9UnCqWOdkOAVydmWXKwmFUBTaA8CsG4/TbcVTv0U71M=
+github.com/impulseframework/impulse v0.7.0 h1:mZzsnjMhD7FpJj7GIK3LaIUJ5hHHY/qxVirLs6JMDPE=
+github.com/impulseframework/impulse v0.7.0/go.mod h1:0XBOhpsb0/Vb7BFU3a/r5gqTNIqC/68BB/uFKZdn63U=
 github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
 github.com/jackc/pgerrcode v0.0.0-20250907135507-afb5586c32a6 h1:D/V0gu4zQ3cL2WKeVNVM4r2gLxGGf6McLwgXzRTo2RQ=

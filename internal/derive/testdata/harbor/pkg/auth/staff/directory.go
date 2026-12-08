@@ -2,9 +2,7 @@ package staff
 
 import (
 	"net/http"
-	"strings"
 
-	"github.com/go-playground/errors/v5"
 	"github.com/impulseframework/impulse/access"
 	"github.com/impulseframework/impulse/session/google"
 	"github.com/impulseframework/impulse/session/signin"
@@ -62,52 +60,24 @@ func (h *Handlers) DirectoryCallback() http.HandlerFunc {
 // request. The directory is the authority for role membership (google.RoleSync): every
 // login reconciles the person's roles to the Google Groups the directory places them in,
 // those named by the group prefix, and a login naming no known role is refused.
-func registerDirectory(authSession *Session, accessClient *access.Client, settings *Settings) (*google.Method, error) {
-	lookup, err := google.ParseGroupLookup(settings.Directory.GroupLookup)
-	if err != nil {
-		return nil, errors.Wrap(err, "google.ParseGroupLookup()")
-	}
-	workspace, err := directorySlot(settings)
-	if err != nil {
-		return nil, err
-	}
+func registerDirectory(authSession *Session, accessClient *access.Client, settings *Settings) *google.Method {
+	workspace := directorySlot(settings)
 
 	return google.SignIn(authSession, DirectoryRegistration, nil, &google.Config{
 		Workspaces:   workspace,
 		ClientID:     settings.Directory.ClientID,
 		ClientSecret: settings.Directory.ClientSecret,
 		RedirectURL:  settings.Directory.RedirectURL,
-		RoleSync:     google.RoleSync(accessClient.UserManager(), settings.Directory.GroupPrefix, lookup),
+		RoleSync:     google.RoleSync(accessClient.UserManager(), settings.Directory.GroupPrefix, google.GroupLookupSetting(settings.Directory.GroupLookup)),
 		Accounts:     signin.MembersOfDirectory,
 		LoginURL:     settings.LoginURL,
-	}), nil
+	})
 }
 
 // directorySlot is the registration's organization slot, one Workspace (HostedDomain),
 // with the Workspaces the deployment administers declared as attesting
 // (AdministeredWorkspaces): a sign-in from one carries the Workspace's own second factor,
 // which the deployment vouches for, and is not asked for the sign-in code.
-func directorySlot(settings *Settings) (google.WorkspaceSet, error) {
-	workspace := google.Workspace(DirectoryRegistration, settings.Directory.HostedDomain)
-	for _, domain := range parseDirectoryAdministered(settings.Directory.AdministeredWorkspaces) {
-		if !strings.EqualFold(domain, settings.Directory.HostedDomain) {
-			return google.WorkspaceSet{}, errors.Newf("DirectoryRegistration: the administered Workspace %q is not the Workspace admitted, %s", domain, settings.Directory.HostedDomain)
-		}
-		workspace = workspace.Attesting()
-	}
-
-	return workspace, nil
-}
-
-// parseDirectoryAdministered reads the administered Workspaces from their setting: the
-// domains, comma-separated, lower-cased; none for an empty setting.
-func parseDirectoryAdministered(value string) []string {
-	var domains []string
-	for _, domain := range strings.Split(value, ",") {
-		if domain = strings.ToLower(strings.TrimSpace(domain)); domain != "" {
-			domains = append(domains, domain)
-		}
-	}
-
-	return domains
+func directorySlot(settings *Settings) google.WorkspaceSet {
+	return google.Workspace(DirectoryRegistration, settings.Directory.HostedDomain).Administered(settings.Directory.AdministeredWorkspaces)
 }

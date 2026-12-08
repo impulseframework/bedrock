@@ -308,7 +308,7 @@ func (m *Model) registrationVariables(cfg *config, method *Method) error {
 // tenantSlot holds a Microsoft registration to the tenant shape the scan read from its
 // slot function, and its settings to that shape: a tenant id setting (TenantID) names
 // the one tenant of azure.Tenant, and a tenants setting (Tenants) lists the tenants of
-// azure.Tenants. A registration whose shape the scan did not read is refused, naming the
+// azure.ListedTenants. A registration whose shape the scan did not read is refused, naming the
 // registration: bedrock reads the shape from the slot function impulse add method
 // writes and from nowhere else, since the hand step's supported account type follows
 // it. A setting beside another shape is refused too: the stack would ask the placement
@@ -319,13 +319,13 @@ func (m *Method) tenantSlot(registration *app.Method) error {
 		return nil
 	}
 	if m.Tenants == "" {
-		return errors.Newf("%s:%d: the %s auth's %s registration builds its tenants in a way bedrock does not read: build them in the slot function impulse add method writes (tenants, err := %s(settings)), from azure.Tenant, azure.NamedTenant, azure.AnyTenant, azure.PersonalAccounts and azure.Tenants, and name that function's result in the configuration's Tenants field", registration.File, registration.Line, m.Auth, m.Name, slotFunctionName(m.Name))
+		return errors.Newf("%s:%d: the %s auth's %s registration builds its tenants in a way bedrock does not read: build them in the slot function impulse add method writes (tenants := %s(settings)), from azure.Tenant, azure.NamedTenant, azure.ListedTenants, azure.AnyTenant, azure.PersonalAccounts and azure.Tenants, and name that function's result in the configuration's Tenants field", registration.File, registration.Line, m.Auth, m.Name, slotFunctionName(m.Name))
 	}
 	if v := m.Variable(FieldTenantID); v != nil && m.Tenants != app.TenantsOne {
 		return errors.Newf("%s:%d: the %s auth's %s registration admits %s and declares %s: a tenant id setting names the one tenant a registration admits (azure.Tenant); admit the tenant it names, or drop the setting", registration.File, registration.Line, m.Auth, m.Name, tenantsProse(m.Tenants, m.PersonalAccounts), v.Name)
 	}
 	if v := m.Variable(FieldTenants); v != nil && m.Tenants != app.TenantsListed {
-		return errors.Newf("%s:%d: the %s auth's %s registration admits %s and declares %s: a tenants setting lists the tenants a registration admits (azure.Tenants of named tenants); list the tenants it names, or drop the setting", registration.File, registration.Line, m.Auth, m.Name, tenantsProse(m.Tenants, m.PersonalAccounts), v.Name)
+		return errors.Newf("%s:%d: the %s auth's %s registration admits %s and declares %s: a tenants setting lists the tenants a registration admits (azure.ListedTenants); list the tenants it names, or drop the setting", registration.File, registration.Line, m.Auth, m.Name, tenantsProse(m.Tenants, m.PersonalAccounts), v.Name)
 	}
 
 	return nil
@@ -343,7 +343,7 @@ func (m *Method) workspaceSlot(registration *app.Method) error {
 		return nil
 	}
 	if m.Workspaces == "" {
-		return errors.Newf("%s:%d: the %s auth's %s registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := %s(settings)), from google.Workspace, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field", registration.File, registration.Line, m.Auth, m.Name, slotFunctionName(m.Name))
+		return errors.Newf("%s:%d: the %s auth's %s registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces := %s(settings)), from google.Workspace, google.ListedWorkspaces, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field", registration.File, registration.Line, m.Auth, m.Name, slotFunctionName(m.Name))
 	}
 
 	return nil

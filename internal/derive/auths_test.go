@@ -475,7 +475,7 @@ func TestTenantSlot(t *testing.T) {
 		{
 			name:      "a shape the scan did not read is refused",
 			variables: setting(FieldTenants, "APP_MEMBERS_DIRECTORY_TENANTS"),
-			wantErr:   "pkg/auth/members/directory.go:58: the members auth's directory registration builds its tenants in a way bedrock does not read: build them in the slot function impulse add method writes (tenants, err := directorySlot(settings)), from azure.Tenant, azure.NamedTenant, azure.AnyTenant, azure.PersonalAccounts and azure.Tenants, and name that function's result in the configuration's Tenants field",
+			wantErr:   "pkg/auth/members/directory.go:58: the members auth's directory registration builds its tenants in a way bedrock does not read: build them in the slot function impulse add method writes (tenants := directorySlot(settings)), from azure.Tenant, azure.NamedTenant, azure.ListedTenants, azure.AnyTenant, azure.PersonalAccounts and azure.Tenants, and name that function's result in the configuration's Tenants field",
 		},
 		{
 			name:      "any tenant with a tenant id",
@@ -500,7 +500,7 @@ func TestTenantSlot(t *testing.T) {
 			name:      "one tenant with a tenants list",
 			tenants:   app.TenantsOne,
 			variables: setting(FieldTenants, "APP_MEMBERS_DIRECTORY_TENANTS"),
-			wantErr:   "pkg/auth/members/directory.go:58: the members auth's directory registration admits one tenant and declares APP_MEMBERS_DIRECTORY_TENANTS: a tenants setting lists the tenants a registration admits (azure.Tenants of named tenants); list the tenants it names, or drop the setting",
+			wantErr:   "pkg/auth/members/directory.go:58: the members auth's directory registration admits one tenant and declares APP_MEMBERS_DIRECTORY_TENANTS: a tenants setting lists the tenants a registration admits (azure.ListedTenants); list the tenants it names, or drop the setting",
 		},
 		{
 			name:      "any tenant and personal accounts with a tenants list",
@@ -553,13 +553,13 @@ func TestWorkspaceSlot(t *testing.T) {
 		{
 			name:    "a shape the scan did not read is refused",
 			kind:    app.MethodGoogle,
-			wantErr: "pkg/auth/staff/directory.go:75: the staff auth's directory registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := directorySlot(settings)), from google.Workspace, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field",
+			wantErr: "pkg/auth/staff/directory.go:75: the staff auth's directory registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces := directorySlot(settings)), from google.Workspace, google.ListedWorkspaces, google.AnyWorkspace, google.AnyGoogleAccount and google.Workspaces, and name that function's result in the configuration's Workspaces field",
 		},
 		{
 			name:    "the refusal names the registration's slot function",
 			kind:    app.MethodGoogle,
 			method:  "staff-google",
-			wantErr: "the staff auth's staff-google registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces, err := staffGoogleSlot(settings))",
+			wantErr: "the staff auth's staff-google registration builds its Workspaces in a way bedrock does not read: build them in the slot function impulse add method writes (workspaces := staffGoogleSlot(settings))",
 		},
 		{name: "a Microsoft registration", kind: app.MethodAzure},
 		{name: "an identity provider's registration", kind: app.MethodOIDC},
