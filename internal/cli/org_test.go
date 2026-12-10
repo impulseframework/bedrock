@@ -622,6 +622,7 @@ func TestOrgPreflight(t *testing.T) {
 		permissions org.PermissionTesterFunc
 		wantCode    int
 		wantOut     []string
+		wantAbsent  []string
 	}{
 		{
 			name: "every role held",
@@ -630,20 +631,20 @@ func TestOrgPreflight(t *testing.T) {
 			},
 			wantOut: []string{
 				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: holds resourcemanager.organizations.getIamPolicy, resourcemanager.organizations.setIamPolicy",
-				"Folder Creator (roles/resourcemanager.folderCreator), on organization 123456789012: holds resourcemanager.folders.create",
 				"Billing Account Administrator (roles/billing.admin), on billing account 012345-6789AB-CDEF01: holds billing.accounts.getIamPolicy, billing.accounts.setIamPolicy, billing.budgets.create, billing.budgets.list, billing.resourceAssociations.create",
 				"These credentials hold every permission bedrock org bootstrap needs",
 			},
+			wantAbsent: []string{"Folder Creator ("},
 		},
 		{
 			name: "a role missing exits 1",
 			permissions: func(context.Context) (org.PermissionTester, error) {
-				return grantedTester{lacks: []string{"resourcemanager.folders.create"}}, nil
+				return grantedTester{lacks: []string{"resourcemanager.organizations.setIamPolicy"}}, nil
 			},
 			wantCode: 1,
 			wantOut: []string{
-				"Folder Creator (roles/resourcemanager.folderCreator), on organization 123456789012: missing resourcemanager.folders.create",
-				"1 of 3 role(s) missing",
+				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: missing resourcemanager.organizations.setIamPolicy",
+				"1 of 2 role(s) missing",
 			},
 		},
 		{
@@ -675,6 +676,11 @@ func TestOrgPreflight(t *testing.T) {
 			for _, want := range tt.wantOut {
 				if !strings.Contains(out, want) {
 					t.Errorf("output lacks %q:\n%s", want, out)
+				}
+			}
+			for _, absent := range tt.wantAbsent {
+				if strings.Contains(out, absent) {
+					t.Errorf("output shows %q:\n%s", absent, out)
 				}
 			}
 		})

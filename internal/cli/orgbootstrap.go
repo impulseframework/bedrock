@@ -64,8 +64,8 @@ From it every hosting organization is created by pull request (bedrock org creat
 repository it makes). It looks before each step and makes what is missing, so a run that
 stopped finishes on the next run with the same directory.
 
-What it needs: the break-glass account holding Organization Administrator and Folder Creator
-at the organization node and Billing Account Administrator on the billing account (org
+What it needs: the break-glass account holding Organization Administrator at the organization
+node, and no other role there, and Billing Account Administrator on the billing account (org
 preflight checks them first; README.md, "Bootstrapped by one command"); the GitHub
 organization, with the GitHub Bot Account an owner of it and Google's Cloud Build GitHub App
 installed on it for all repositories; and the Bot Account's token, a classic personal access

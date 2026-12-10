@@ -8,9 +8,11 @@
 // creation gives it, in its seed, and a root organization's bootstrap gives it on its
 // own folder; and on a root organization's root project the two roles the apply keeps
 // (BreakGlassProjectRoles). org check reports every other one until it is removed.
-// Nothing above the folder is read: the roles the account ran the root organization's
-// bootstrap with, at the organization node and on the billing account (BootstrapRoles),
-// are granted by hand before it and taken off by nothing of bedrock's.
+// Nothing above the folder is read: the two roles the account ran the root
+// organization's bootstrap with, at the organization node and on the billing account
+// (BootstrapRoles), are granted by hand before it; the Folder Creator and Project
+// Creator at the organization node are the bootstrap's own grants to it; nothing of
+// bedrock's takes any of them off.
 // On the organization's folder it reports as well every grant to a principal outside the
 // organization, neither the break-glass account nor an identity in one of its projects:
 // the folder is the whole of the organization's reach, nothing of the organization's

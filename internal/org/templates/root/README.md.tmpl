@@ -99,13 +99,15 @@ The one account above the folders is the organization's break-glass account
 (`breakGlassAccount` in `placement.json`, `{{.BreakGlassAccount}}`): a Google
 account in the Workspace directory with no person behind it, which ran the
 bootstrap and keeps the administration of the folder Google gives a creator,
-its key for a recovery by hand. It holds as well the roles it ran the
-bootstrap with, granted by hand before it and taken off by nothing of
-bedrock's ("Bootstrapped by one command", below): Organization Administrator
-and Folder Creator at the organization node, and Billing Account Administrator
-on the billing account, granted by a billing administrator. On the root
-project it holds BigQuery Admin and Service Usage Consumer, which the apply
-keeps, and on each hosting organization's folder Folder Admin, given by its
+its key for a recovery by hand. It holds as well the two roles it ran the
+bootstrap with, granted by hand before it ("Bootstrapped by one command",
+below): Organization Administrator at the organization node, and Billing
+Account Administrator on the billing account, granted by a billing
+administrator; and at the organization node the Folder Creator and Project
+Creator the bootstrap grants it there to make the folder and the root project.
+Nothing of bedrock's takes any of these off. On the root project it holds
+BigQuery Admin and Service Usage Consumer, which the apply keeps, and on each
+hosting organization's folder Folder Admin, given by its
 creation. Beside it, the creating
 identity `{{.CreatingIdentity}}` holds Folder Creator at the organization node
 and Billing Account Administrator on the billing account, granted by the
@@ -159,11 +161,15 @@ bedrock org bootstrap <dir> --prefix {{.Prefix}} --github-organization {{.Github
 Before it, by hand, where it happens:
 
 1. In the Google Cloud console, as a super administrator of the Workspace:
-   the break-glass account, and its roles, which `bedrock org preflight`
+   the break-glass account, and its two roles, which `bedrock org preflight`
    checks and the bootstrap checks again before it touches anything:
 {{range .BootstrapRoles}}   - {{.Title}} (`{{.Role}}`), on the {{.On}}
 {{end}}
-   A billing account that belongs to another Google Cloud organization is
+   It needs no other role on the organization: the bootstrap grants it Folder
+   Creator and Project Creator at the organization node itself, to make the
+   folder and the root project, so the Project Creator Google gives a new
+   organization's whole domain may be taken off before the bootstrap. A
+   billing account that belongs to another Google Cloud organization is
    granted by a billing administrator of that organization; the break-glass
    account then sees it, and the bootstrap takes it.
 2. On GitHub, as an owner of the `{{.GithubOrganization}}` organization
@@ -180,11 +186,16 @@ Before it, by hand, where it happens:
 
 The bootstrap looks before each step and makes what is missing, so a run that
 stopped finishes on the next run in the same directory, whose `placement.json`
-then names everything. In order: the organization's folder `{{.Prefix}}` at the
-organization node (the break-glass account's Folder Admin on it, its key for a
-recovery by hand); the root project under it, linked to the billing account
-with its APIs enabled, and the state bucket; the token's secret, its version
-pinned (`githubTokenVersion`); the three GitHub Apps, infrastructure, deployer
+then names everything. In order: the break-glass account's own Folder Creator
+and Project Creator at the organization node, which the bootstrap grants it
+when it has the folder or the root project to make and the account lacks one,
+and which stay; the organization's folder `{{.Prefix}}` at the organization
+node (the break-glass account's Folder Admin on it, its key for a recovery by
+hand) and the root project under it, each tried again for up to seven minutes
+while Google does not yet honor a role granted moments ago, the project linked
+to the billing account with its APIs enabled, and the state bucket; the token's
+secret, its version pinned (`githubTokenVersion`); the three GitHub Apps,
+infrastructure, deployer
 and release, made in the browser from the
 manifests bedrock declares (a page the command serves: Create, then Install for
 all repositories, for each) or brought (`--infrastructure-app` with
@@ -201,9 +212,10 @@ Editor on the folder, off, and the check. No key and no token touches the
 computer's disk.
 
 What it leaves: the break-glass account's Folder Admin on the folder, its
-BigQuery Admin and Service Usage Consumer on the root project (the one for the
-billing export's console step, the other for the quota its checks at a terminal
-bill to the project), this repository at its first commit, from
+Folder Creator and Project Creator at the organization node, its BigQuery Admin
+and Service Usage Consumer on the root project (the one for the billing
+export's console step, the other for the quota its checks at a terminal bill to
+the project), this repository at its first commit, from
 which every change goes by pull request, and one step after it, once per
 billing account: the billing export, pointed at the dataset the bootstrap made,
 in the Billing console ("Spend budgets and the billing export", below).

@@ -272,14 +272,14 @@ with the run's Application Default Credentials (gcloud auth application-default 
 break-glass account): on the organization the placement names (organizationId, through Cloud
 Resource Manager's testIamPermissions) and on its billing account (billingAccount, through
 Cloud Billing's). It prints one line per role, holds or missing, naming the permissions
-tested: Organization Administrator and Folder Creator at the organization node, Billing
-Account Administrator on the billing account (README.md, "Bootstrapped by one command"). The
-bootstrap runs the same check before it touches anything; this command repeats it in a root
-organization's repository, before a destroy or when a grant is in doubt. A hosting
-organization has no preflight: its root organization creates it. It exits 1 when any role is
-missing, saying who grants it where, and when the permissions could not be checked (no
-credentials, or an API that refused to answer). Run from the repository root, or name it
-with --dir.`,
+tested: Organization Administrator at the organization node, Billing Account Administrator on
+the billing account (README.md, "Bootstrapped by one command"). The bootstrap grants the
+account the Folder Creator and Project Creator it needs at the node itself. The bootstrap runs
+the same check before it touches anything; this command repeats it in a root organization's
+repository, before a destroy or when a grant is in doubt. A hosting organization has no
+preflight: its root organization creates it. It exits 1 when any role is missing, saying who
+grants it where, and when the permissions could not be checked (no credentials, or an API that
+refused to answer). Run from the repository root, or name it with --dir.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := orgPlacement(dir, placement)

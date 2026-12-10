@@ -2,11 +2,13 @@
 // permissions bedrock org bootstrap needs the caller holds at the organization node and
 // on the billing account, and names each role that grants what is missing. The bootstrap
 // is the break-glass account's one run from a person's computer, before any identity of
-// the organization exists, so the roles it needs are that account's to hold: the table
-// below is the list the README names them from. Everything else the bootstrap does
-// happens under the organization's folder, which it makes, where Google makes a
-// folder's creator its administrator; the bootstrap grants itself the rest there and
-// takes it off at the end.
+// the organization exists, so the roles it needs are that account's to hold, two of them,
+// granted by hand: the table below is the list the README names them from. With the
+// first, Organization Administrator, the bootstrap grants the account Folder Creator and
+// Project Creator at the organization node, with which it makes the organization's folder
+// and the root project, and leaves them there. Everything else the bootstrap does happens
+// under the folder, where Google makes a folder's creator its administrator; the
+// bootstrap grants itself the rest there and takes it off at the end.
 
 package org
 
@@ -52,28 +54,22 @@ type BootstrapRole struct {
 	Needs       string
 }
 
-// BootstrapRoles are the roles bedrock org bootstrap needs the break-glass account to
-// hold, each with the permissions that stand for it: administering the organization's
-// IAM policy, which grants the creating identity Folder Creator at the node and the
-// bootstrap its own working grants; creating the organization's folder at the node; and
-// administering the billing account, which links the root project and grants the
-// creating identity the account's administration. Everything else happens under the
-// folder, where the bootstrap is the creator, and every working grant it makes itself
-// comes off at the end; org check lists what is left.
+// BootstrapRoles are the two roles bedrock org bootstrap needs the break-glass account
+// to hold, granted by hand, each with the permissions that stand for it: administering
+// the organization's IAM policy, with which the bootstrap grants the account itself
+// Folder Creator and Project Creator at the node, for the organization's folder and the
+// root project, and leaves them, grants the creating identity Folder Creator there, and
+// makes its own working grants; and administering the billing account, which links the
+// root project and grants the creating identity the account's administration.
+// Everything else happens under the folder, where the bootstrap is the creator, and every
+// working grant it makes itself comes off at the end; org check lists what is left.
 var BootstrapRoles = []BootstrapRole{
 	{
 		Title:       "Organization Administrator",
 		Role:        "roles/resourcemanager.organizationAdmin",
 		On:          OnOrganization,
 		Permissions: []string{"resourcemanager.organizations.getIamPolicy", "resourcemanager.organizations.setIamPolicy"},
-		Needs:       "granting the creating identity Folder Creator at the organization node, and the bootstrap its own working grants, which it takes off at the end",
-	},
-	{
-		Title:       "Folder Creator",
-		Role:        "roles/resourcemanager.folderCreator",
-		On:          OnOrganization,
-		Permissions: []string{"resourcemanager.folders.create"},
-		Needs:       "the organization's folder, at the organization root; the root project is made under it as its administrator",
+		Needs:       "granting the break-glass account itself Folder Creator and Project Creator at the organization node, for the organization's folder and the root project, the creating identity Folder Creator there, and the bootstrap its own working grants, which it takes off at the end",
 	},
 	{
 		Title:       "Billing Account Administrator",
