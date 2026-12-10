@@ -20,7 +20,7 @@ import (
 // OpenTofu image the check and the commands run in.
 const (
 	gcloudImage   = "gcr.io/cloud-builders/gcloud"
-	goImage       = "cgr.dev/chainguard/go@sha256:905d3bb3fbb15a801a974de607f66c7ba655a327dc40f0a1d42d4a24708165bd"
+	goImage       = "cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8"
 	openTofuImage = "ghcr.io/opentofu/opentofu:1.12.6"
 )
 

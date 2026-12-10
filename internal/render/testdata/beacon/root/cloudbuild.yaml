@@ -60,7 +60,7 @@ steps:
   # go.sum its dependencies, in place of a checksum in the placement. The one place a
   # bedrock version appears; bedrock upgrade moves it.
   - id: FetchBedrock
-    name: cgr.dev/chainguard/go@sha256:905d3bb3fbb15a801a974de607f66c7ba655a327dc40f0a1d42d4a24708165bd
+    name: cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8
     entrypoint: sh
     timeout: 600s
     env:

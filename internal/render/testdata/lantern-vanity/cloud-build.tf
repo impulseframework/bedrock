@@ -395,7 +395,7 @@ resource "google_cloudbuild_trigger" "check" {
 
     step {
       id         = "BuildBedrockCommit"
-      name       = "cgr.dev/chainguard/go@sha256:905d3bb3fbb15a801a974de607f66c7ba655a327dc40f0a1d42d4a24708165bd"
+      name       = "cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8"
       entrypoint = "sh"
       args       = ["-c", local.build_bedrock_commit]
       env        = local.go_install_env
@@ -494,7 +494,7 @@ resource "google_cloudbuild_trigger" "pr_stack" {
 
     step {
       id         = "BuildBedrockCommit"
-      name       = "cgr.dev/chainguard/go@sha256:905d3bb3fbb15a801a974de607f66c7ba655a327dc40f0a1d42d4a24708165bd"
+      name       = "cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8"
       entrypoint = "sh"
       args       = ["-c", local.build_bedrock_commit]
       env        = local.go_install_env
@@ -588,7 +588,7 @@ resource "google_cloudbuild_trigger" "release" {
 
     step {
       id         = "BuildBedrockCommit"
-      name       = "cgr.dev/chainguard/go@sha256:905d3bb3fbb15a801a974de607f66c7ba655a327dc40f0a1d42d4a24708165bd"
+      name       = "cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8"
       entrypoint = "sh"
       args       = ["-c", local.build_bedrock_commit]
       env        = local.go_install_env
