@@ -14,21 +14,22 @@ import (
 
 	"github.com/go-playground/errors/v5"
 	"github.com/google/go-cmp/cmp"
-	"github.com/google/go-cmp/cmp/cmpopts"
 	"google.golang.org/api/essentialcontacts/v1"
 	"google.golang.org/api/option"
 )
 
 // recordingReader answers how many Essential Contacts the organization has, or refuses as
-// the API does; it records each read, with the project it is billed to, and each close.
+// the API does; it records each read, with the project it was opened to bill, and each
+// close.
 type recordingReader struct {
 	contacts int
 	err      error
+	billedTo string
 	calls    *[]string
 }
 
-func (r *recordingReader) OrganizationContacts(_ context.Context, organizationID, billedTo string) (int, error) {
-	*r.calls = append(*r.calls, "read organizations/"+organizationID+" billed to "+billedTo)
+func (r *recordingReader) OrganizationContacts(_ context.Context, organizationID string) (int, error) {
+	*r.calls = append(*r.calls, "read organizations/"+organizationID+" billed to "+r.billedTo)
 
 	return r.contacts, r.err
 }
@@ -121,11 +122,12 @@ func TestContactsNotice(t *testing.T) {
 			var calls []string
 			reader := tt.reader
 			reader.calls = &calls
-			open := func(context.Context) (ContactReader, error) {
+			open := func(_ context.Context, project string) (ContactReader, error) {
 				calls = append(calls, "open")
 				if tt.openErr != nil {
 					return nil, tt.openErr
 				}
+				reader.billedTo = project
 
 				return &reader, nil
 			}
@@ -144,20 +146,26 @@ func TestContactsNotice(t *testing.T) {
 	}
 }
 
-// TestNewContactReaderBillsTheReadToTheProjectNamed: NewContactReader opens the Essential
-// Contacts service with no option, so with the process's default credentials, and its
-// read lists the organization's contacts page by page, adding up every page, each request
-// carrying the project named in the header that names a call's quota project. The
-// service's constructor is the package's variable, which holds a function here that
-// records the options it is called with and opens the service at a server of the test's
-// own; the server answers the list in two pages.
-func TestNewContactReaderBillsTheReadToTheProjectNamed(t *testing.T) {
+// TestNewContactReaderOpensWithTheQuotaProjectAlone: NewContactReader calls the Essential
+// Contacts service's constructor once, with the project it is given as the client's quota
+// project and with nothing else, so the reads are billed to that project: Google's client
+// sets the header that names a call's quota project on every request from its own quota
+// project, which without the option is whatever the environment or the credentials file
+// names. The read lists the organization's contacts page by page and adds up every page.
+// The service's constructor is the package's variable, which holds a function here that
+// records the options of each call and opens the service at a server of the test's own,
+// with the test's HTTP client; that client stands where Google's transport, which sets the
+// header, would be, so the test reads the options and not the header. The process's
+// default credentials are named by a file that is not there, so a client opened by any
+// other way than the variable cannot be opened at all.
+func TestNewContactReaderOpensWithTheQuotaProjectAlone(t *testing.T) {
 	// The constructor swapped below is the package's and the variable the process's, so
 	// the test runs alone: t.Setenv forbids t.Parallel.
 	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", filepath.Join(t.TempDir(), "no-credentials.json"))
 
+	const project = "imr-root-gbl-core-54b1"
 	type list struct {
-		path, billedTo, pageToken string
+		path, pageToken string
 	}
 	var (
 		mu    sync.Mutex
@@ -167,7 +175,7 @@ func TestNewContactReaderBillsTheReadToTheProjectNamed(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		token := r.URL.Query().Get("pageToken")
-		lists = append(lists, list{path: r.URL.Path, billedTo: r.Header.Get("X-Goog-User-Project"), pageToken: token})
+		lists = append(lists, list{path: r.URL.Path, pageToken: token})
 		page := map[string]any{
 			"contacts": []map[string]any{
 				{"name": "organizations/123456789012/contacts/1", "email": "security@imp.example"},
@@ -194,27 +202,27 @@ func TestNewContactReaderBillsTheReadToTheProjectNamed(t *testing.T) {
 		newContactsService = library
 	})
 
-	reader, err := NewContactReader(t.Context())
+	reader, err := NewContactReader(t.Context(), project)
 	if err != nil {
 		t.Fatalf("NewContactReader() = %v", err)
 	}
 	t.Cleanup(func() {
 		_ = reader.Close()
 	})
-	if diff := cmp.Diff([][]option.ClientOption{nil}, opened, cmpopts.EquateEmpty()); diff != "" {
-		t.Errorf("NewContactReader() opened the Essential Contacts service other than once, with no option (-want +got):\n%s", diff)
+	if diff := cmp.Diff([][]option.ClientOption{{option.WithQuotaProject(project)}}, opened); diff != "" {
+		t.Errorf("NewContactReader() called the Essential Contacts service's constructor with other than the quota project alone, once (-want +got):\n%s", diff)
 	}
-	contacts, err := reader.OrganizationContacts(t.Context(), "123456789012", "imr-root-gbl-core-54b1")
+	contacts, err := reader.OrganizationContacts(t.Context(), "123456789012")
 	if err != nil || contacts != 3 {
 		t.Errorf("OrganizationContacts() = %d, %v, want 3 across the two pages", contacts, err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
 	want := []list{
-		{path: "/v1/organizations/123456789012/contacts", billedTo: "imr-root-gbl-core-54b1"},
-		{path: "/v1/organizations/123456789012/contacts", billedTo: "imr-root-gbl-core-54b1", pageToken: "page-2"},
+		{path: "/v1/organizations/123456789012/contacts"},
+		{path: "/v1/organizations/123456789012/contacts", pageToken: "page-2"},
 	}
 	if diff := cmp.Diff(want, lists, cmp.AllowUnexported(list{})); diff != "" {
-		t.Errorf("the read arrived other than in two pages, each billed to the project named (-want +got):\n%s", diff)
+		t.Errorf("the read arrived other than in two pages (-want +got):\n%s", diff)
 	}
 }

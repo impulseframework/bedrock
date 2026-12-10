@@ -132,7 +132,7 @@ func noPermissions(context.Context) (org.PermissionTester, error) {
 
 // noContacts refuses to open an Essential Contacts reader, as a run without Google
 // credentials.
-func noContacts(context.Context) (org.ContactReader, error) {
+func noContacts(context.Context, string) (org.ContactReader, error) {
 	return nil, errors.New("no Google credentials in this test")
 }
 
@@ -618,14 +618,15 @@ func (grantedTester) Close() error {
 }
 
 // countedContacts answers how many Essential Contacts the organization has, and records
-// each read with the project it is billed to.
+// each read with the project it was opened to bill.
 type countedContacts struct {
 	contacts int
+	billedTo string
 	calls    *[]string
 }
 
-func (c countedContacts) OrganizationContacts(_ context.Context, organizationID, billedTo string) (int, error) {
-	*c.calls = append(*c.calls, "read "+organizationID+" billed to "+billedTo)
+func (c countedContacts) OrganizationContacts(_ context.Context, organizationID string) (int, error) {
+	*c.calls = append(*c.calls, "read "+organizationID+" billed to "+c.billedTo)
 
 	return c.contacts, nil
 }
@@ -715,10 +716,10 @@ func TestOrgPreflight(t *testing.T) {
 			dir := rootRepo(t)
 			d := orgDeps(dir)
 			var calls []string
-			contacts := func(context.Context) (org.ContactReader, error) {
+			contacts := func(_ context.Context, project string) (org.ContactReader, error) {
 				calls = append(calls, "open")
 
-				return countedContacts{contacts: tt.contacts, calls: &calls}, nil
+				return countedContacts{contacts: tt.contacts, billedTo: project, calls: &calls}, nil
 			}
 			if tt.unreadable {
 				contacts = noContacts

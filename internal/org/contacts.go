@@ -14,20 +14,21 @@ import (
 
 	"github.com/go-playground/errors/v5"
 	"google.golang.org/api/essentialcontacts/v1"
+	"google.golang.org/api/option"
 )
 
 // ContactReader reads the Essential Contacts set on an organization. NewContactReader is
 // the real one, over the Essential Contacts API; tests pass a fake.
 type ContactReader interface {
 	// OrganizationContacts is the number of Essential Contacts set on the organization
-	// itself (its numeric id), the call billed to the project named.
-	OrganizationContacts(ctx context.Context, organizationID, billedTo string) (int, error)
+	// itself (its numeric id).
+	OrganizationContacts(ctx context.Context, organizationID string) (int, error)
 	// Close releases the connection.
 	Close() error
 }
 
-// ContactReaderFunc opens a ContactReader.
-type ContactReaderFunc func(ctx context.Context) (ContactReader, error)
+// ContactReaderFunc opens a ContactReader whose reads are billed to the project.
+type ContactReaderFunc func(ctx context.Context, project string) (ContactReader, error)
 
 // contactReader is the ContactReader over the Essential Contacts API.
 type contactReader struct {
@@ -42,9 +43,13 @@ type contactReader struct {
 var newContactsService = essentialcontacts.NewService
 
 // NewContactReader opens the Essential Contacts client with Application Default
-// Credentials; without any, the open fails and says so.
-func NewContactReader(ctx context.Context) (ContactReader, error) {
-	service, err := newContactsService(ctx)
+// Credentials, billing its reads to the project (the quota project): the root project,
+// where the apply enables the API. The project is the client's, not a header on the call:
+// Google's client sets that header on every request from its own quota project, which
+// without this option is the one the environment or the credentials file names, over
+// whatever the call set. Without credentials the open fails and says so.
+func NewContactReader(ctx context.Context, project string) (ContactReader, error) {
+	service, err := newContactsService(ctx, option.WithQuotaProject(project))
 	if err != nil {
 		return nil, errors.Wrap(err, "essentialcontacts.NewService()")
 	}
@@ -53,11 +58,9 @@ func NewContactReader(ctx context.Context) (ContactReader, error) {
 }
 
 // OrganizationContacts lists the organization's contacts page by page and adds them up,
-// each request billed to the project named: a person's Application Default Credentials
-// name no project of their own.
-func (c *contactReader) OrganizationContacts(ctx context.Context, organizationID, billedTo string) (int, error) {
+// each request billed to the project the reader was opened with.
+func (c *contactReader) OrganizationContacts(ctx context.Context, organizationID string) (int, error) {
 	call := c.service.Organizations.Contacts.List("organizations/" + organizationID)
-	call.Header().Set(userProjectHeader, billedTo)
 	contacts := 0
 	err := call.Pages(ctx, func(resp *essentialcontacts.GoogleCloudEssentialcontactsV1ListContactsResponse) error {
 		contacts += len(resp.Contacts)
@@ -98,14 +101,14 @@ func ContactsNotice(ctx context.Context, p *Placement, open ContactReaderFunc, w
 
 		return
 	}
-	reader, err := open(ctx)
+	reader, err := open(ctx, project)
 	if err != nil {
 		contactsNotRead(w, errors.Cause(err), project)
 
 		return
 	}
 	defer reader.Close()
-	contacts, err := reader.OrganizationContacts(ctx, p.OrganizationID, project)
+	contacts, err := reader.OrganizationContacts(ctx, p.OrganizationID)
 	switch {
 	case err != nil:
 		contactsNotRead(w, errors.Cause(err), project)

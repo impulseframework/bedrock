@@ -199,7 +199,9 @@ func (f *Fake) Clients(c *root.Clients) {
 	}
 	c.Builds = func(context.Context) (root.Builds, error) { return f, nil }
 	c.IAM = func(context.Context) (root.IAM, error) { return f, nil }
-	c.Contacts = func(context.Context) (org.ContactReader, error) { return f, nil }
+	c.Contacts = func(_ context.Context, project string) (org.ContactReader, error) {
+		return &contactReader{f: f, billedTo: project}, nil
+	}
 	c.Locks = func(context.Context) (root.Locks, error) { return f, nil }
 	c.Budgets = func(context.Context, string) (budgets.Client, error) { return f, nil }
 	c.BudgetsAs = func(_ context.Context, identity string) (budgets.Client, error) {
@@ -1294,18 +1296,6 @@ func (f *Fake) lineage(resource string) []string {
 	return lineage
 }
 
-// OrganizationContacts is how many Essential Contacts the organization has; the stand-in
-// records the project the read is billed to.
-func (f *Fake) OrganizationContacts(_ context.Context, organizationID, billedTo string) (int, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if err := f.call("OrganizationContacts", organizationID, billedTo); err != nil {
-		return 0, err
-	}
-
-	return f.Contacts[organizationID], nil
-}
-
 // ProjectExists reports whether the project is there.
 func (f *Fake) ProjectExists(_ context.Context, id string) (bool, error) {
 	f.mu.Lock()
@@ -1712,4 +1702,30 @@ func (v *verifier) Verify(_ context.Context, domain string) (bool, error) {
 // Close releases nothing.
 func (*verifier) Close() error {
 	return nil
+}
+
+// --- Essential Contacts ---
+
+// contactReader is the stand-in's Essential Contacts reader, opened to bill its reads to
+// one project.
+type contactReader struct {
+	f        *Fake
+	billedTo string
+}
+
+// OrganizationContacts is how many Essential Contacts the organization has; the stand-in
+// records the project the reader was opened to bill the read to.
+func (r *contactReader) OrganizationContacts(_ context.Context, organizationID string) (int, error) {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	if err := r.f.call("OrganizationContacts", organizationID, r.billedTo); err != nil {
+		return 0, err
+	}
+
+	return r.f.Contacts[organizationID], nil
+}
+
+// Close counts the client closed, as the stand-in's own seams do.
+func (r *contactReader) Close() error {
+	return r.f.Close()
 }
