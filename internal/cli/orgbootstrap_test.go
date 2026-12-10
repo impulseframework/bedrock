@@ -411,3 +411,54 @@ func TestOrgBootstrapPlacementOfAnotherAccount(t *testing.T) {
 		})
 	}
 }
+
+// TestOrgBootstrapStoppedFirstRun: a first run as the break-glass account that stopped in
+// the making of the folder, after its grants at the organization node, left placement.json
+// in its directory. In that directory a run as another account is refused, naming both,
+// and nothing is granted to it; a run as the break-glass account with a naming flag is
+// refused; a run as the break-glass account without one finishes the root organization.
+func TestOrgBootstrapStoppedFirstRun(t *testing.T) {
+	// No t.Parallel(): the Bot Account's token is read from the process environment.
+	t.Setenv(github.TokenEnv, "test-token")
+	d, fake, _, brought := bootstrapWorld(t)
+	breakGlass := d.org.root.Discovery
+	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
+	fake.Refuse["CreateFolder"] = errors.New("the organization has reached its folder limit")
+	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--no-browser"}, brought...)
+	if out, err := execute(d, "", args...); err == nil || !strings.Contains(err.Error(), "the organization has reached its folder limit") {
+		t.Fatalf("the first run = %v, want the refusal of the folder; printed:\n%s", err, out)
+	}
+	delete(fake.Refuse, "CreateFolder")
+
+	d.org.root.Discovery = (&fakeDiscovery{account: "alice@imp.example"}).open
+	out, err := execute(d, "", append([]string{"org", "bootstrap", dir, "--no-browser"}, brought...)...)
+	if want := anotherAccountRefusal(dir); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the run as another account = %v, want %q; printed:\n%s", err, want, out)
+	}
+	node := fake.Policies["organizations/123456789012"]
+	if !slices.ContainsFunc(node, func(b org.Binding) bool {
+		return b.Role == "roles/resourcemanager.folderCreator" && slices.Contains(b.Members, "user:bedrock@imp.example")
+	}) {
+		t.Errorf("the first run did not stop after its grants at the organization node: %+v", node)
+	}
+	for _, b := range node {
+		for _, member := range b.Members {
+			if member != "user:bedrock@imp.example" {
+				t.Errorf("the organization node grants %s to %s, want grants to the break-glass account alone", b.Role, member)
+			}
+		}
+	}
+
+	d.org.root.Discovery = breakGlass
+	_, err = execute(d, "", append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--no-browser"}, brought...)...)
+	if want := "already records the imr root organization, and names everything"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the run with a naming flag = %v, want %q", err, want)
+	}
+	out, err = execute(d, "", append([]string{"org", "bootstrap", dir, "--no-browser"}, brought...)...)
+	if err != nil {
+		t.Fatalf("the run again as the break-glass account = %v; printed:\n%s", err, out)
+	}
+	if want := "Bootstrapped the imr root organization as bedrock@imp.example"; !strings.Contains(out, want) {
+		t.Errorf("the run again as the break-glass account printed:\n%s\nwant it to contain %q", out, want)
+	}
+}

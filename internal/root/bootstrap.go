@@ -125,7 +125,7 @@ func (b *bootstrap) quotaProject() string {
 }
 
 // Bootstrap runs the bootstrap and answers what it left.
-func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out io.Writer) (*BootstrapResult, error) {
+func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out io.Writer) (*BootstrapResult, error) { //nolint:funlen // the bootstrap's steps in their order, each one call and its error; split up, the order would no longer read in one place
 	b := &bootstrap{clients: clients, req: req, p: req.Placement, out: out}
 	if b.p.IsRoot() && !b.p.HasCloud() {
 		return b.withoutCloud(ctx)
@@ -153,6 +153,12 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		return nil, err
 	}
 	defer b.secrets.Close()
+	// The placement is in the directory before anything is made or granted, so a run that
+	// stops from here on is finished by a run again, which the directory's placement holds
+	// to the break-glass account it names.
+	if err := b.save(); err != nil {
+		return nil, err
+	}
 	folder, err := b.seed(ctx)
 	if err != nil {
 		return nil, err

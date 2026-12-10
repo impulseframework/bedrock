@@ -59,7 +59,9 @@ const orgBootstrapLong = `bootstrap makes a root organization: the one thing mad
 at a terminal with the break-glass account's credentials (gcloud auth application-default login).
 From it every hosting organization is created by pull request (bedrock org create in the
 repository it makes). It looks before each step and makes what is missing, so a run that
-stopped finishes on the next run with the same directory.
+stopped finishes on the next run with the same directory. It writes placement.json into
+the directory before it makes or grants anything, so a run that stopped after that is
+finished by a run without the naming flags, as the same break-glass account.
 
 What it needs: the break-glass account holding Organization Administrator at the organization
 node, the one role it is granted there by hand, and Billing Account Administrator on the

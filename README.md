@@ -2716,24 +2716,25 @@ for each domain delegated to it, `--key-operator` for each member who rotates a 
 `--label` and `--app-prefix`, the three GitHub Apps' name prefix. It checks the two
 roles `org preflight` checks first, then looks before each step and makes what is
 missing, so a run that stopped finishes on the next run in the same directory, whose
-`placement.json` records everything made. A run in a directory whose `placement.json`
-names a break-glass account (`breakGlassAccount`) first reads whose the credentials are,
-and stops with nothing made or granted when they are another account's, naming both
-accounts. In order: the Bot Account's token, read from `GITHUB_TOKEN` or asked for
-without echo (a classic personal access token of the `repo`, `read:user` and `read:org`
-scopes; the bootstrap checks that it is the account's and the account an owner of the
-GitHub organization); the break-glass account's own Folder Creator and Project Creator
-at the organization node, which the bootstrap grants it when it has the folder or the
-root project to make and the account lacks one, and which stay; the organization's
-folder at the organization node, named after the prefix, and the root project
-`<prefix>-root-gbl-core-<suffix>` under it, each tried again for up to seven minutes
-while Google does not yet honor a role granted moments ago, the project linked to the
-billing account with its APIs enabled, and the state bucket
-`<prefix>-root-gbl-state-<suffix>`; the token's secret, its first version pinned
-(`githubTokenVersion`), every connection naming its alias `current`; the three GitHub Apps,
-infrastructure, deployer and release, made in the browser from the manifests bedrock
-declares (a page the command serves on the computer: Create, then Install for all
-repositories, for each; `--no-browser` prints the address) or brought
+`placement.json` records everything made. The file is written before anything is made or
+granted, so a run that stopped after that is finished by a run without the naming flags.
+A run in a directory whose `placement.json` names a break-glass account
+(`breakGlassAccount`) first reads whose the credentials are, and stops with nothing made
+or granted when they are another account's, naming both accounts. In order: the Bot
+Account's token, read from `GITHUB_TOKEN` or asked for without echo (a classic personal
+access token of the `repo`, `read:user` and `read:org` scopes; the bootstrap checks that
+it is the account's and the account an owner of the GitHub organization); the
+break-glass account's own Folder Creator and Project Creator at the organization node,
+which the bootstrap grants it when it has the folder or the root project to make and the
+account lacks one, and which stay; the organization's folder at the organization node,
+named after the prefix, and the root project `<prefix>-root-gbl-core-<suffix>` under it,
+each tried again for up to seven minutes while Google does not yet honor a role granted
+moments ago, the project linked to the billing account with its APIs enabled, and the
+state bucket `<prefix>-root-gbl-state-<suffix>`; the token's secret, its first version
+pinned (`githubTokenVersion`), every connection naming its alias `current`; the three
+GitHub Apps, infrastructure, deployer and release, made in the browser from the
+manifests bedrock declares (a page the command serves on the computer: Create, then
+Install for all repositories, for each; `--no-browser` prints the address) or brought
 (`--infrastructure-app` with `--infrastructure-key`, and the deployer's and release's
 pairs) and held to the same declaration, each key going from GitHub into its secret and
 its version pinned; the Cloud Build installation found through the infrastructure app;
