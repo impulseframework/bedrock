@@ -3236,8 +3236,10 @@ and stg before either applies in a new organization). After each apply of 2-env 
 browser key ("Browser key (auto created by Firebase)") in the environment project to the
 two sign-in APIs, identitytoolkit.googleapis.com and securetoken.googleapis.com, as the
 layer identity: no layer can declare the key, since OpenTofu adopts a key only by the id
-Firebase assigns it and the Google provider finds no key by its name. A person applies one
-layer again with no change to it by starting the apply trigger with `_LAYER`, and for
+Firebase assigns it and the Google provider finds no key by its name. The list and the
+restriction are billed to the environment project, which is their client's quota project,
+whatever project `GOOGLE_CLOUD_QUOTA_PROJECT` names where the apply runs. A person applies
+one layer again with no change to it by starting the apply trigger with `_LAYER`, and for
 2-env `_ENVIRONMENT` (`gcloud builds triggers run <prefix>-boot-<region code>-layers-apply
 --region=<region> --project=<boot project> --branch=<default branch>
 --substitutions=_LAYER=2-env,_ENVIRONMENT=tst`; `0-bootstrap/README.md`, "The Cloud

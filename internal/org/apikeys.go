@@ -78,8 +78,8 @@ type KeyClient interface {
 }
 
 // KeyClientAsFunc opens a KeyClient as an identity the process's credentials may
-// impersonate.
-type KeyClientAsFunc func(ctx context.Context, identity string) (KeyClient, error)
+// impersonate, whose calls are billed to the project.
+type KeyClientAsFunc func(ctx context.Context, identity, project string) (KeyClient, error)
 
 // RestrictBrowserKeys restricts every API key in the project named as Firebase names its
 // browser key to the sign-in APIs, saying what it did, or that there was none. The
@@ -181,15 +181,20 @@ func NewKeyLister(ctx context.Context, project string) (KeyLister, error) {
 var impersonatedTokenSource = impersonate.CredentialsTokenSource
 
 // NewKeyClientAs opens the API Keys client as the identity, impersonated with the
-// process's default credentials: bedrock org apply restricts Firebase's browser key as
-// the environment's layer identity.
-func NewKeyClientAs(ctx context.Context, identity string) (KeyClient, error) {
+// process's default credentials, billing its calls to the project (the quota project):
+// bedrock org apply restricts Firebase's browser key as the environment's layer identity,
+// billed to the environment's project. The project is the client's, as NewKeyLister's is,
+// and not only the header each call sets: where the environment names a quota project
+// (GOOGLE_CLOUD_QUOTA_PROJECT), Google's client puts that one on every request, over
+// whatever the call set. A credentials file's quota project never reached this client,
+// which is opened with the identity's token source and not with the file.
+func NewKeyClientAs(ctx context.Context, identity, project string) (KeyClient, error) {
 	source, err := impersonatedTokenSource(ctx, impersonate.CredentialsConfig{TargetPrincipal: identity, Scopes: []string{cloudPlatformScope}})
 	if err != nil {
 		return nil, errors.Wrapf(err, "impersonate.CredentialsTokenSource(): %s", identity)
 	}
 
-	return newKeyClient(ctx, option.WithTokenSource(source))
+	return newKeyClient(ctx, option.WithTokenSource(source), option.WithQuotaProject(project))
 }
 
 // newKeysService is the API Keys service's constructor, as newKeyClient calls it:
@@ -198,7 +203,8 @@ func NewKeyClientAs(ctx context.Context, identity string) (KeyClient, error) {
 // project: a test of it puts a function in the constructor's place that records the
 // options it is called with, and opens the service at a server of the test's own. A test
 // of NewKeyClientAs puts one there that records the options and opens the service with
-// them: an option beside the identity's token source could send the client's calls
+// them, and holds the options to the identity's token source and the project as the
+// quota project, and nothing else: an option beside those could send the client's calls
 // somewhere else or bill them to another project, which a call in a test, ended at the
 // refusal of the token, does not show.
 var newKeysService = apikeys.NewService

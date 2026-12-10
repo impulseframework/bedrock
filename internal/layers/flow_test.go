@@ -269,18 +269,20 @@ func (*fakeSecrets) Close() error {
 }
 
 // fakeKeys is the API Keys client as an identity: the keys of each project, and what
-// was restricted, with the identity each open was made as.
+// was restricted, with the identity each open was made as and the project it was made for.
 type fakeKeys struct {
 	mu         sync.Mutex
 	keys       map[string][]org.APIKey
 	identities []string
+	projects   []string
 	restricted []string
 }
 
-func (k *fakeKeys) openAs(_ context.Context, identity string) (org.KeyClient, error) {
+func (k *fakeKeys) openAs(_ context.Context, identity, project string) (org.KeyClient, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.identities = append(k.identities, identity)
+	k.projects = append(k.projects, project)
 
 	return k, nil
 }
@@ -808,6 +810,9 @@ func TestApply(t *testing.T) {
 	}
 	if want := []string{"imp-tst-gbl-tofu@imp-tst-gbl-core-1a2b.iam.gserviceaccount.com"}; !slices.Equal(f.keys.identities, want) {
 		t.Errorf("the keys were opened as %v, want %v", f.keys.identities, want)
+	}
+	if want := []string{"imp-tst-gbl-core-1a2b"}; !slices.Equal(f.keys.projects, want) {
+		t.Errorf("the keys were opened for %v, want %v", f.keys.projects, want)
 	}
 	lines := f.runner.lines()
 	wantLines := []string{
