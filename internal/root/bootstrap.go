@@ -139,10 +139,8 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	// The organization's Essential Contacts are read with the call billed to the root
 	// project: here on a run again, whose placement records the project, and at the end
 	// on a first run, once seed has made and recorded it.
-	contactsRead := b.quotaProject() != ""
-	if contactsRead {
-		org.ContactsNotice(ctx, b.p, clients.Contacts, out)
-	}
+	contactsNow := b.quotaProject() != ""
+	b.contactsNotice(ctx, contactsNow)
 	bot, err := b.botAccount(ctx)
 	if err != nil {
 		return nil, err
@@ -199,13 +197,21 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	if err != nil {
 		return nil, err
 	}
-	if !contactsRead {
-		org.ContactsNotice(ctx, b.p, clients.Contacts, out)
-	}
+	b.contactsNotice(ctx, !contactsNow)
 	fmt.Fprintf(out, "Bootstrapped the %s root organization as %s: folder %s, project %s, repository %s/%s at %s. The Bot Account is %s; the apps are %s.\n",
 		b.p.Prefix, b.p.BreakGlassAccount, folder, b.p.Projects[org.RootProjectKey], b.p.GithubOrganization, b.p.SourceRepo, short(commit), bot, b.appIDs())
 
 	return &BootstrapResult{Placement: b.p, Commit: commit, Cloned: cloned, Report: report}, nil
+}
+
+// contactsNotice reads the organization's Essential Contacts and says what it found
+// (org.ContactsNotice) when now is true, and does nothing otherwise: a run reads them
+// once, right after its preflight or at its end.
+func (b *bootstrap) contactsNotice(ctx context.Context, now bool) {
+	if !now {
+		return
+	}
+	org.ContactsNotice(ctx, b.p, b.clients.Contacts, b.out)
 }
 
 // check refuses a draft that lacks what the bootstrap cannot find out.

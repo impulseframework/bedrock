@@ -53,12 +53,9 @@ type broughtFlags struct {
 	app, key string
 }
 
-func newOrgBootstrap(d deps) *cobra.Command {
-	f := &bootstrapFlags{brought: map[org.AppRole]*broughtFlags{}}
-	cmd := &cobra.Command{
-		Use:   bootstrapCommand + " <dir>",
-		Short: "Make the root organization, the one thing made by hand, as the break-glass account",
-		Long: `bootstrap makes a root organization: the one thing made by hand, by this one command, run once
+// orgBootstrapLong is the help of bedrock org bootstrap: what it needs, what it makes,
+// in order, and the root organization without a cloud.
+const orgBootstrapLong = `bootstrap makes a root organization: the one thing made by hand, by this one command, run once
 at a terminal with the break-glass account's credentials (gcloud auth application-default login).
 From it every hosting organization is created by pull request (bedrock org create in the
 repository it makes). It looks before each step and makes what is missing, so a run that
@@ -126,8 +123,15 @@ commit, and the check. A key goes from GitHub's answer into its GitHub secret an
 no later run, since GitHub never gives a sealed key back: a run again acts with a key
 generated anew on the infrastructure app's settings page (--infrastructure-app with
 --infrastructure-key). A bedrock built from a checkout pins nothing here; the workflow waits
-for the pin bedrock upgrade records.`,
-		Args: cobra.ExactArgs(1),
+for the pin bedrock upgrade records.`
+
+func newOrgBootstrap(d deps) *cobra.Command {
+	f := &bootstrapFlags{brought: map[org.AppRole]*broughtFlags{}}
+	cmd := &cobra.Command{
+		Use:   bootstrapCommand + " <dir>",
+		Short: "Make the root organization, the one thing made by hand, as the break-glass account",
+		Long:  orgBootstrapLong,
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return d.orgBootstrap(cmd, args[0], f)
 		},
