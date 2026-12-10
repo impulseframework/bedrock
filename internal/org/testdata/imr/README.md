@@ -173,7 +173,52 @@ Before it, by hand, where it happens:
    billing account that belongs to another Google Cloud organization is
    granted by a billing administrator of that organization; the break-glass
    account then sees it, and the bootstrap takes it.
-2. On GitHub, as an owner of the `imp-example` organization
+2. As an Organization Administrator of the Google Cloud organization, in the
+   console with the organization selected (IAM & Admin, Essential Contacts) or
+   at a terminal: the organization's Essential Contact, an address somebody
+   reads, which Google sends its notices about the organization and everything
+   under it to.
+
+   ```bash
+   gcloud essential-contacts create --organization=123456789012 --email=<address> --language=en --notification-categories=billing,legal,security,suspension,technical
+   ```
+
+   Google sets a policy on a new organization that admits only addresses in
+   its own domain (`essentialcontacts.managed.allowedContactDomains`, enforced,
+   with `allowedDomains` `@imp.example`). Where it stands, an
+   address outside the domain is added with the policy lifted and put back as
+   Google set it: grant yourself Organization Policy Administrator, delete the
+   policy, add the contact with the command above, set the policy again from
+   a file, and take the role off.
+
+   ```bash
+   gcloud organizations add-iam-policy-binding 123456789012 --member=user:<you> --role=roles/orgpolicy.policyAdmin
+   gcloud org-policies delete essentialcontacts.managed.allowedContactDomains --organization=123456789012
+   gcloud essential-contacts create --organization=123456789012 --email=<address> --language=en --notification-categories=billing,legal,security,suspension,technical
+   gcloud org-policies set-policy contacts-policy.yaml
+   gcloud organizations remove-iam-policy-binding 123456789012 --member=user:<you> --role=roles/orgpolicy.policyAdmin
+   ```
+
+   `contacts-policy.yaml` is the policy as Google set it (`gcloud org-policies
+   describe essentialcontacts.managed.allowedContactDomains
+   --organization=123456789012`, run before the delete, prints how it
+   stands if it was changed since):
+
+   ```yaml
+   name: organizations/123456789012/policies/essentialcontacts.managed.allowedContactDomains
+   spec:
+     rules:
+     - enforce: true
+       parameters:
+         allowedDomains:
+         - '@imp.example'
+   ```
+
+   A role granted or a policy deleted moments ago takes a few minutes to take
+   effect; a command Google refuses for it is run again. A contact already in
+   place is not affected when the policy comes back. bedrock writes no contact
+   and no policy on the organization.
+3. On GitHub, as an owner of the `imp-example` organization
    (whoever creates it is its first owner): the organization itself; the Bot
    Account `imp-bot` (`githubBotAccount`, a GitHub user that is an
    owner of the organization and acts for no person), with a classic personal

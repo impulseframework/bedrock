@@ -2985,34 +2985,45 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    bootstrap grants the account the Folder Creator and Project Creator it needs itself,
    so the Project Creator Google gives a new organization's whole domain may be taken
    off before it.
-2. On GitHub, as an owner of the organization: the organization itself, its Bot Account
+2. In the Google Cloud console, as an Organization Administrator, with the organization
+   selected (IAM & Admin, Essential Contacts), or with `gcloud essential-contacts`: the
+   organization's Essential Contact, an address somebody reads, which Google sends its
+   notices about the organization and everything under it to. Google sets a policy on a
+   new organization that admits only addresses in its own domain
+   (`essentialcontacts.managed.allowedContactDomains`); where it stands, an address
+   outside the domain is added with the policy lifted and put back as Google set it:
+   Organization Policy Administrator (`roles/orgpolicy.policyAdmin`) granted to yourself
+   on the organization, the policy deleted there, the contact added, the policy set
+   again, and the role taken off. A contact already in place is not affected when the
+   policy comes back. bedrock writes no contact and no policy on the organization.
+3. On GitHub, as an owner of the organization: the organization itself, its Bot Account
    with a classic personal access token (`repo`, `read:user`, `read:org`), and Google's
    Cloud Build GitHub App installed on the organization for all repositories as the Bot
    Account (GitHub prerequisites, below).
-3. In a terminal, as the break-glass account: `gcloud auth application-default login`,
+4. In a terminal, as the break-glass account: `gcloud auth application-default login`,
    then `bedrock org bootstrap <dir> --prefix <prefix> --github-organization <login>
    --monthly-budget <units>`, with the token in `GITHUB_TOKEN` or typed when asked, and
    a browser for the three GitHub Apps. From here the root organization's two triggers
    run on its repository, and the delegation of each domain is the customer's (`bedrock
    domain check`).
-4. In the Billing console, as the break-glass account, once per billing account: the
+5. In the Billing console, as the break-glass account, once per billing account: the
    billing export (standard usage cost, detailed usage cost and pricing), pointed at the
    dataset `billing` in the root project, which the bootstrap made; `bedrock org check`
    reports a finding until the tables land.
-5. In the Workspace Admin console: one team group per environment of the hosting
+6. In the Workspace Admin console: one team group per environment of the hosting
    organization to come (`teamGroups`).
-6. In the root organization's repository: `bedrock org create <prefix>`, the record
+7. In the root organization's repository: `bedrock org create <prefix>`, the record
    filled in (its spend budget among the rest, `monthlyBudget`), `bedrock org create
    <prefix>` again, and the pull request. The merge creates the organization, repository
    and all, budget included, and opens the hand-off pull request, whose merge records
    its folder.
-7. In the Admin console of the Workspace whose people they hold, for each application
+8. In the Admin console of the Workspace whose people they hold, for each application
    before its first sign-in: its role groups, `<group prefix><role>@<domain>`, made by
    the organization in its own Workspace for its own people and by a customer in the
    customer's own for theirs, each set so that its members can view its member list,
    since the sign-in reads a person's groups with the person's own token and Google
    leaves out a group whose member list the person may not view.
-8. After the first apply of 2-net: `bedrock domain check`.
+9. After the first apply of 2-net: `bedrock domain check`.
 
 The organization's placement names its GitHub Bot Account (`githubBotAccount`):
 the login of a GitHub user that belongs to the GitHub organization as an owner and acts for
