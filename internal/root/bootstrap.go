@@ -136,6 +136,13 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	if !org.Preflight(ctx, b.p, clients.Permissions, out) {
 		return nil, errors.New("the preflight did not pass; nothing was made")
 	}
+	// The organization's Essential Contacts are read with the call billed to the root
+	// project: here on a run again, whose placement records the project, and at the end
+	// on a first run, once seed has made and recorded it.
+	contactsRead := b.quotaProject() != ""
+	if contactsRead {
+		org.ContactsNotice(ctx, b.p, clients.Contacts, out)
+	}
 	bot, err := b.botAccount(ctx)
 	if err != nil {
 		return nil, err
@@ -191,6 +198,9 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	report, err := runAndReport(ctx, clients, &Request{Placement: b.p, Dir: req.Dir, Mode: Check, Commit: commit, GitHubToken: infraToken}, out)
 	if err != nil {
 		return nil, err
+	}
+	if !contactsRead {
+		org.ContactsNotice(ctx, b.p, clients.Contacts, out)
 	}
 	fmt.Fprintf(out, "Bootstrapped the %s root organization as %s: folder %s, project %s, repository %s/%s at %s. The Bot Account is %s; the apps are %s.\n",
 		b.p.Prefix, b.p.BreakGlassAccount, folder, b.p.Projects[org.RootProjectKey], b.p.GithubOrganization, b.p.SourceRepo, short(commit), bot, b.appIDs())

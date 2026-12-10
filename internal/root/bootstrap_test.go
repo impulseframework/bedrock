@@ -913,3 +913,120 @@ func TestBootstrapCreatorRefusals(t *testing.T) {
 		}
 	})
 }
+
+// The lines the bootstrap prints about the organization's Essential Contacts.
+const (
+	noContact       = "Notice: the organization 123456789012 has no Essential Contact, the address Google sends its notices about the organization to (security, billing, legal, suspension). An Organization Administrator adds one: README.md, \"Bootstrapped by one command\", step 2. Nothing waits on it."
+	contactsNotRead = "The organization's Essential Contacts were not read ("
+)
+
+// lacking holds no permission asked about: the preflight does not pass.
+type lacking struct{}
+
+func (lacking) OrganizationPermissions(context.Context, string, []string) ([]string, error) {
+	return nil, nil
+}
+
+func (lacking) BillingAccountPermissions(context.Context, string, []string) ([]string, error) {
+	return nil, nil
+}
+
+func (lacking) Close() error {
+	return nil
+}
+
+// TestBootstrapReadsTheContacts: a first run reads the organization's Essential Contacts
+// at its end, once the root project it bills the read to stands, and prints the notice
+// when there is none; a run again reads them right after its preflight; a run again whose
+// preflight does not pass reads nothing.
+func TestBootstrapReadsTheContacts(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	fake, srv, clients := bootstrapWorld(t)
+	p := draft()
+	brought := bringApps(t, srv, p)
+	dir := t.TempDir()
+	var out bytes.Buffer
+	res, err := root.Bootstrap(ctx, clients, &root.BootstrapRequest{Placement: p, Dir: dir, Token: []byte("test-token"), Brought: brought}, &out)
+	if err != nil {
+		t.Fatalf("Bootstrap() error = %v\n%s", err, out.String())
+	}
+	project := res.Placement.Projects[org.RootProjectKey]
+	read := "OrganizationContacts(123456789012, " + project + ")"
+	_, end, _ := strings.Cut(out.String(), "=== checking ===\n")
+	if n := strings.Count(out.String(), noContact); n != 1 || !strings.Contains(end, noContact+"\n") || strings.Index(end, noContact) > strings.Index(end, "Bootstrapped the imr root organization") {
+		t.Errorf("the first run printed the notice %d times, want once, after the check and before the last line:\n%s", n, out.String())
+	}
+	if n := count(fake.Calls, "OrganizationContacts("); n != 1 || !slices.Contains(fake.Calls, read) {
+		t.Errorf("the first run read the contacts %d times, want once, %s", n, read)
+	}
+
+	calls := len(fake.Calls)
+	out.Reset()
+	if _, err := root.Bootstrap(ctx, clients, &root.BootstrapRequest{Placement: res.Placement, Dir: dir, Token: []byte("test-token"), Brought: brought}, &out); err != nil {
+		t.Fatalf("Bootstrap() again error = %v\n%s", err, out.String())
+	}
+	if n := strings.Count(out.String(), noContact); n != 1 || strings.Index(out.String(), noContact) > strings.Index(out.String(), "The token is imp-bot's") {
+		t.Errorf("the run again printed the notice %d times, want once, before the token's line:\n%s", n, out.String())
+	}
+	if reads := fake.Calls[calls:]; count(reads, "OrganizationContacts(") != 1 || !slices.Contains(reads, read) {
+		t.Errorf("the run again read the contacts %d times, want once, %s", count(reads, "OrganizationContacts("), read)
+	}
+
+	clients.Permissions = func(context.Context) (org.PermissionTester, error) { return lacking{}, nil }
+	calls = len(fake.Calls)
+	out.Reset()
+	if _, err := root.Bootstrap(ctx, clients, &root.BootstrapRequest{Placement: res.Placement, Dir: dir, Token: []byte("test-token"), Brought: brought}, &out); err == nil {
+		t.Fatalf("Bootstrap() with the preflight failing passed:\n%s", out.String())
+	}
+	if n := count(fake.Calls[calls:], "OrganizationContacts("); n != 0 || strings.Contains(out.String(), "Essential Contact") {
+		t.Errorf("a run whose preflight did not pass read the contacts %d times:\n%s", n, out.String())
+	}
+}
+
+// TestBootstrapContactsNeverStopIt: what the read finds, and a read that cannot be made,
+// are each one line, and the bootstrap goes on to its end.
+func TestBootstrapContactsNeverStopIt(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		arrange func(fake *roottest.Fake, clients *root.Clients)
+		want    string
+	}{
+		{
+			name:    "two contacts",
+			arrange: func(fake *roottest.Fake, _ *root.Clients) { fake.Contacts["123456789012"] = 2 },
+			want:    "The organization 123456789012 has 2 Essential Contacts, where Google sends its notices about the organization.",
+		},
+		{
+			name: "the read is refused",
+			arrange: func(fake *roottest.Fake, _ *root.Clients) {
+				fake.Refuse["OrganizationContacts"] = status.Error(codes.PermissionDenied, "Permission 'essentialcontacts.contacts.list' denied on resource 'organizations/123456789012'.")
+			},
+			want: contactsNotRead + "rpc error: code = PermissionDenied desc = Permission 'essentialcontacts.contacts.list' denied on resource 'organizations/123456789012'.): the read is billed to the root project ",
+		},
+		{
+			name:    "no reader is wired",
+			arrange: func(_ *roottest.Fake, clients *root.Clients) { clients.Contacts = nil },
+			want:    contactsNotRead + "no contact reader is wired): the read is billed to the root project ",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake, srv, clients := bootstrapWorld(t)
+			p := draft()
+			tt.arrange(fake, clients)
+			var out bytes.Buffer
+			if _, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: p, Dir: t.TempDir(), Token: []byte("test-token"), Brought: bringApps(t, srv, p)}, &out); err != nil {
+				t.Fatalf("Bootstrap() error = %v\n%s", err, out.String())
+			}
+			if !strings.Contains(out.String(), tt.want) || strings.Contains(out.String(), "\nNotice:") {
+				t.Errorf("output lacks %q, or shows a notice:\n%s", tt.want, out.String())
+			}
+		})
+	}
+}

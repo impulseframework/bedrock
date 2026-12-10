@@ -98,6 +98,9 @@ type Fake struct {
 
 	// OrgPolicies by resource name (folders/F/policies/C).
 	OrgPolicies map[string]*root.Policy
+	// Contacts are the Essential Contacts set on each organization, by its numeric id,
+	// counted: what the bootstrap reads.
+	Contacts map[string]int
 	// PolicyQuota is Google's quota on the Org Policy calls, which the stand-in keeps
 	// when it is set; nil keeps none.
 	PolicyQuota *PolicyQuota
@@ -156,8 +159,8 @@ func New() *Fake {
 		Datasets: map[string]string{}, DatasetTables: map[string][]root.TableInfo{},
 		Connections: map[string]root.Connection{}, Links: map[string]string{}, Triggers: map[string]*root.Trigger{}, ConnectionPolicies: map[string][]org.Binding{},
 		Roles: map[string]root.Role{}, Policies: map[string][]org.Binding{}, BucketPolicies: map[string][]root.ConditionedBinding{}, Enabled: map[string][]string{}, BillingOf: map[string]string{},
-		OrgPolicies: map[string]*root.Policy{},
-		Locked:      map[string][]byte{}, Objects: map[string][]byte{},
+		OrgPolicies: map[string]*root.Policy{}, Contacts: map[string]int{},
+		Locked: map[string][]byte{}, Objects: map[string][]byte{},
 		Unowned: map[string]bool{}, Tokens: map[string]string{}, Unseen: map[string]bool{}, Verified: map[string]bool{},
 	}
 }
@@ -196,6 +199,7 @@ func (f *Fake) Clients(c *root.Clients) {
 	}
 	c.Builds = func(context.Context) (root.Builds, error) { return f, nil }
 	c.IAM = func(context.Context) (root.IAM, error) { return f, nil }
+	c.Contacts = func(context.Context) (org.ContactReader, error) { return f, nil }
 	c.Locks = func(context.Context) (root.Locks, error) { return f, nil }
 	c.Budgets = func(context.Context, string) (budgets.Client, error) { return f, nil }
 	c.BudgetsAs = func(_ context.Context, identity string) (budgets.Client, error) {
@@ -1288,6 +1292,18 @@ func (f *Fake) lineage(resource string) []string {
 	}
 
 	return lineage
+}
+
+// OrganizationContacts is how many Essential Contacts the organization has; the stand-in
+// records the project the read is billed to.
+func (f *Fake) OrganizationContacts(_ context.Context, organizationID, billedTo string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.call("OrganizationContacts", organizationID, billedTo); err != nil {
+		return 0, err
+	}
+
+	return f.Contacts[organizationID], nil
 }
 
 // ProjectExists reports whether the project is there.

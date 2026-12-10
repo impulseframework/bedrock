@@ -115,6 +115,9 @@ linters:
             # Cloud Resource Manager client above, on the billing account through Cloud
             # Billing's REST client.
             - google.golang.org/api/cloudbilling
+            # org preflight and the bootstrap read how many Essential Contacts the
+            # organization has through the Essential Contacts REST client.
+            - google.golang.org/api/essentialcontacts
             # The root organization makes and keeps the spend budgets on the billing
             # account through the Budgets REST client, and the dataset the billing export
             # lands in, with its tables, through BigQuery's.

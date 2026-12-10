@@ -92,8 +92,11 @@ domains (--domain) with DNSSEC, the Cloud Build connection, the repository link 
 triggers, the GitHub organization's immutable releases, on for every repository, the
 repository's settings and ruleset with the infrastructure app as its bypass actor; last what
 Google gave the account as the creator, Owner on the root project and Folder Editor on the
-folder, off, and the check. No terraform: the root organization is bedrock's own
-bookkeeping, kept true by API on every merge.
+folder, off, and the check. It reads the organization's Essential Contacts too, after its
+preflight when placement.json records the root project and at its end on a first run, and
+prints a notice when there is none (README.md, "Bootstrapped by one command", step 2); the
+notice stops nothing. No terraform: the root organization is bedrock's own bookkeeping, kept
+true by API on every merge.
 
 The discovery decides what the credentials show: whose they are (the break-glass account),
 the one organization and the one open billing account they see, or --organization (its
