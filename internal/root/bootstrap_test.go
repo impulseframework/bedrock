@@ -528,10 +528,22 @@ func TestBootstrapRefusals(t *testing.T) {
 			id := int64(8000 + i)
 			brought[m.Role] = root.BroughtApp{ID: fmt.Sprint(id), Key: registerApp(t, srv, m, id, true)}
 		}
+		dir := t.TempDir()
 		var out bytes.Buffer
-		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: p, Dir: t.TempDir(), Token: []byte("test-token"), Brought: brought}, &out)
+		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: p, Dir: dir, Token: []byte("test-token"), Brought: brought}, &out)
 		if want := "Google's Cloud Build GitHub App (github.com/apps/google-cloud-build) is not installed on the imp-example organization: install it there as the Bot Account (imp-bot), for all repositories, and run bedrock org bootstrap again"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %v, want %q", err, want)
+		}
+		// The apps brought before the stop are in the directory's placement: the run again
+		// the refusal asks for finds them recorded and brings none a second time.
+		saved, err := org.ReadPlacementUnchecked(filepath.Join(dir, org.PlacementFile))
+		if err != nil {
+			t.Fatalf("the placement the stopped run left: %v", err)
+		}
+		for _, m := range saved.AppManifests() {
+			if saved.AppID(m.Role) == "" || saved.KeyVersion(m.Role.Key()) == "" {
+				t.Errorf("the placement the stopped run left records %s as App %q, its key at version %q; want both recorded", m.Role.Title(), saved.AppID(m.Role), saved.KeyVersion(m.Role.Key()))
+			}
 		}
 	})
 }

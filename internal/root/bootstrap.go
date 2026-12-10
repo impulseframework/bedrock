@@ -175,6 +175,11 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	if err := b.apps(ctx); err != nil {
 		return nil, err
 	}
+	// The apps are recorded before the Cloud Build installation is looked for: a run that
+	// stops there finds them in the directory and makes no second app.
+	if err := b.save(); err != nil {
+		return nil, err
+	}
 	infraToken, err := b.installation(ctx)
 	if err != nil {
 		return nil, err
