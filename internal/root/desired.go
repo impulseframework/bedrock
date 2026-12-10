@@ -43,6 +43,7 @@ const (
 	roleServiceAccountUser   = "roles/iam.serviceAccountUser"
 	roleObjectUser           = "roles/storage.objectUser"
 	roleFolderCreator        = "roles/resourcemanager.folderCreator"
+	roleProjectCreator       = "roles/resourcemanager.projectCreator"
 	roleBillingAdmin         = "roles/billing.admin"
 	roleBigQueryMetadata     = "roles/bigquery.metadataViewer"
 	roleBigQueryUser         = "roles/bigquery.user"

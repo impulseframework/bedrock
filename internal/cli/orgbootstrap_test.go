@@ -81,6 +81,8 @@ func bootstrapWorld(t *testing.T) (deps, *roottest.Fake, *githubtest.Server, []s
 	t.Helper()
 
 	fake := roottest.New()
+	// The folder and the project are made as the break-glass account.
+	fake.Creator = "user:bedrock@imp.example"
 	fake.Landed = rootorg.ExportTables("012345-6789AB-CDEF01")
 	srv := githubtest.New(t)
 	srv.Login = "imp-bot"
@@ -156,7 +158,8 @@ func TestOrgBootstrap(t *testing.T) {
 		"clone imp-example/imr-root-infrastructure (git clone https://github.com/imp-example/imr-root-infrastructure.git), which holds what " + dir + " holds, at its first commit.",
 		dir + " holds the files pushed; clone the repository to go on from it: git clone https://github.com/imp-example/imr-root-infrastructure.git",
 		"The break-glass account keeps Folder Admin on the folder imr, its key for a recovery by hand,\nand on the root project BigQuery Admin, for the export, and Service Usage Consumer",
-		"It holds as well the roles it ran this\nbootstrap with, which nothing of bedrock's takes off: Organization Administrator and Folder\nCreator at the organization node, and Billing Account Administrator on the billing account",
+		"Granted the break-glass account (bedrock@imp.example) Folder Creator and Project Creator at the organization node, for the organization's folder and the root project; both stay after the bootstrap.",
+		"quota its checks at a terminal bill to the project. At the organization node it holds\nOrganization Administrator, granted by hand, with the Folder Creator and Project Creator the\nbootstrap grants it there when it makes the folder and the root project; on the billing\naccount, Billing Account Administrator, granted by hand. Nothing of bedrock's takes these off\n(README.md, \"Several organizations\"). Nothing else is done by hand.",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("printed:\n%s\nwant it to contain %q", out, want)

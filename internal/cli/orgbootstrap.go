@@ -73,8 +73,10 @@ token with the repo, read:user and read:org scopes, in GITHUB_TOKEN or typed at 
 (it goes into Secret Manager, where every Cloud Build connection authorizes with it, and
 nowhere else).
 
-What it makes, in order: the organization's folder at the organization node (the break-glass
-account's Folder Admin on it, its key for a recovery by hand); the root project under it,
+What it makes, in order: the break-glass account's own Folder Creator and Project Creator at
+the organization node, where it lacks one and the folder or the root project is still to make
+(they stay); the organization's folder at the organization node (the break-glass account's
+Folder Admin on it, its key for a recovery by hand); the root project under it,
 <prefix>-root-gbl-core-<suffix>, linked to the billing account with its APIs enabled, and the
 state bucket; the token's secret; the three GitHub Apps, infrastructure, deployer and release,
 made in your browser from the manifests bedrock declares (a page this command serves: Create,
@@ -625,9 +627,10 @@ Next, each where it happens:
      hosting organization").
 The break-glass account keeps Folder Admin on the folder %s, its key for a recovery by hand,
 and on the root project BigQuery Admin, for the export, and Service Usage Consumer, for the
-quota its checks at a terminal bill to the project. It holds as well the roles it ran this
-bootstrap with, which nothing of bedrock's takes off: Organization Administrator and Folder
-Creator at the organization node, and Billing Account Administrator on the billing account
+quota its checks at a terminal bill to the project. At the organization node it holds
+Organization Administrator, granted by hand, with the Folder Creator and Project Creator the
+bootstrap grants it there when it makes the folder and the root project; on the billing
+account, Billing Account Administrator, granted by hand. Nothing of bedrock's takes these off
 (README.md, "Several organizations"). Nothing else is done by hand.
 `, where, org.ExportDataset, p.RootProject(), p.Prefix)
 }
