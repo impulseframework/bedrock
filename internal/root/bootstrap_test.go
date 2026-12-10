@@ -716,7 +716,9 @@ func TestBootstrapGrantsTheCreators(t *testing.T) {
 	if held := heldAt(fake.Policies[node], breakGlass); !slices.Equal(held, []string{folderCreatorRole, projectCreatorRole}) {
 		t.Errorf("at the end the account holds %v at the organization node, want Folder Creator and Project Creator", held)
 	}
-	if slices.ContainsFunc(fake.Calls, func(c string) bool { return strings.HasPrefix(c, "RevokeOrganization(") && strings.Contains(c, breakGlass) }) {
+	if slices.ContainsFunc(fake.Calls, func(c string) bool {
+		return strings.HasPrefix(c, "RevokeOrganization(") && strings.Contains(c, breakGlass)
+	}) {
 		t.Errorf("a role of the account was taken off the organization node: %v", fake.Calls)
 	}
 
