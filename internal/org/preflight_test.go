@@ -11,12 +11,14 @@ import (
 )
 
 // fakeTester answers which permissions the caller holds from what it is told the caller
-// lacks, or refuses as an API does; it records what it was asked about.
+// lacks, or refuses as an API does; it records what it was asked about, and which
+// permissions on the organization.
 type fakeTester struct {
 	lacks      []string
 	orgErr     error
 	billingErr error
 	asked      *[]string
+	orgAsked   *[]string
 }
 
 func (f *fakeTester) held(permissions []string) []string {
@@ -32,6 +34,7 @@ func (f *fakeTester) held(permissions []string) []string {
 
 func (f *fakeTester) OrganizationPermissions(_ context.Context, organizationID string, permissions []string) ([]string, error) {
 	*f.asked = append(*f.asked, "organizations/"+organizationID)
+	*f.orgAsked = append(*f.orgAsked, permissions...)
 	if f.orgErr != nil {
 		return nil, f.orgErr
 	}
@@ -68,8 +71,10 @@ func TestPreflight(t *testing.T) {
 		hosting       bool
 		wantOK        bool
 		wantAsked     []string
-		wantOut       []string
-		wantAbsent    []string
+		// wantOrgAsked, when set, is every permission asked about on the organization.
+		wantOrgAsked []string
+		wantOut      []string
+		wantAbsent   []string
 	}{
 		{
 			name:      "every permission held",
@@ -77,32 +82,41 @@ func TestPreflight(t *testing.T) {
 			wantAsked: []string{"organizations/123456789012", "billingAccounts/012345-6789AB-CDEF01"},
 			wantOut: []string{
 				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: holds resourcemanager.organizations.getIamPolicy, resourcemanager.organizations.setIamPolicy\n",
-				"Folder Creator (roles/resourcemanager.folderCreator), on organization 123456789012: holds resourcemanager.folders.create\n",
 				"Billing Account Administrator (roles/billing.admin), on billing account 012345-6789AB-CDEF01: holds billing.accounts.getIamPolicy, billing.accounts.setIamPolicy, billing.budgets.create, billing.budgets.list, billing.resourceAssociations.create\n",
 				"These credentials hold every permission bedrock org bootstrap needs at the organization node and on the billing account (README.md, \"Bootstrapped by one command\").\n",
 			},
-			wantAbsent: []string{"missing"},
+			wantAbsent: []string{"missing", "Folder Creator"},
+		},
+		{
+			name:         "the account needs no Folder Creator or Project Creator of its own",
+			tester:       fakeTester{lacks: []string{"resourcemanager.folders.create", "resourcemanager.projects.create"}},
+			wantOK:       true,
+			wantAsked:    []string{"organizations/123456789012", "billingAccounts/012345-6789AB-CDEF01"},
+			wantOrgAsked: []string{"resourcemanager.organizations.getIamPolicy", "resourcemanager.organizations.setIamPolicy"},
+			wantOut: []string{
+				"These credentials hold every permission bedrock org bootstrap needs at the organization node and on the billing account (README.md, \"Bootstrapped by one command\").\n",
+			},
+			wantAbsent: []string{"missing", "Folder Creator", "Project Creator"},
 		},
 		{
 			name:      "one permission missing names its role and who grants it",
 			tester:    fakeTester{lacks: []string{"billing.accounts.setIamPolicy"}},
 			wantAsked: []string{"organizations/123456789012", "billingAccounts/012345-6789AB-CDEF01"},
 			wantOut: []string{
-				"Folder Creator (roles/resourcemanager.folderCreator), on organization 123456789012: holds resourcemanager.folders.create\n",
+				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: holds resourcemanager.organizations.getIamPolicy, resourcemanager.organizations.setIamPolicy\n",
 				"Billing Account Administrator (roles/billing.admin), on billing account 012345-6789AB-CDEF01: missing billing.accounts.setIamPolicy\n",
-				"1 of 3 role(s) missing: the break-glass account (admin@example.com) is granted Billing Account Administrator on billing account 012345-6789AB-CDEF01, by a Billing Account Administrator of it; then run the command again with that account's credentials (gcloud auth application-default login).\n",
+				"1 of 2 role(s) missing: the break-glass account (admin@example.com) is granted Billing Account Administrator on billing account 012345-6789AB-CDEF01, by a Billing Account Administrator of it; then run the command again with that account's credentials (gcloud auth application-default login).\n",
 			},
 			wantAbsent: []string{"These credentials hold every permission", "by someone who administers the organization"},
 		},
 		{
 			name:      "roles missing at both scopes name both grants",
-			tester:    fakeTester{lacks: []string{"resourcemanager.folders.create", "billing.resourceAssociations.create"}},
+			tester:    fakeTester{lacks: []string{"resourcemanager.organizations.setIamPolicy", "billing.resourceAssociations.create"}},
 			wantAsked: []string{"organizations/123456789012", "billingAccounts/012345-6789AB-CDEF01"},
 			wantOut: []string{
-				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: holds resourcemanager.organizations.getIamPolicy, resourcemanager.organizations.setIamPolicy\n",
-				"Folder Creator (roles/resourcemanager.folderCreator), on organization 123456789012: missing resourcemanager.folders.create\n",
+				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: missing resourcemanager.organizations.setIamPolicy\n",
 				"Billing Account Administrator (roles/billing.admin), on billing account 012345-6789AB-CDEF01: missing billing.resourceAssociations.create\n",
-				"2 of 3 role(s) missing: the break-glass account (admin@example.com) is granted Folder Creator at organization 123456789012, by someone who administers the organization, and Billing Account Administrator on billing account 012345-6789AB-CDEF01, by a Billing Account Administrator of it; then run the command again",
+				"2 of 2 role(s) missing: the break-glass account (admin@example.com) is granted Organization Administrator at organization 123456789012, by someone who administers the organization, and Billing Account Administrator on billing account 012345-6789AB-CDEF01, by a Billing Account Administrator of it; then run the command again",
 			},
 		},
 		{
@@ -144,9 +158,9 @@ func TestPreflight(t *testing.T) {
 			if tt.hosting {
 				p.Prefix, p.Kind = "imp", ""
 			}
-			var asked []string
+			var asked, orgAsked []string
 			tester := tt.tester
-			tester.asked = &asked
+			tester.asked, tester.orgAsked = &asked, &orgAsked
 			open := func(context.Context) (PermissionTester, error) {
 				if tt.noCredentials {
 					return nil, errors.Wrap(errors.New("google: could not find default credentials"), "resourcemanager.NewOrganizationsClient()")
@@ -160,6 +174,9 @@ func TestPreflight(t *testing.T) {
 			}
 			if !slices.Equal(asked, tt.wantAsked) {
 				t.Errorf("asked about %q, want %q", asked, tt.wantAsked)
+			}
+			if tt.wantOrgAsked != nil && !slices.Equal(orgAsked, tt.wantOrgAsked) {
+				t.Errorf("asked on the organization about %q, want %q", orgAsked, tt.wantOrgAsked)
 			}
 			for _, want := range tt.wantOut {
 				if !strings.Contains(out.String(), want) {

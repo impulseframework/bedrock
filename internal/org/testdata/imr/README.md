@@ -99,13 +99,15 @@ The one account above the folders is the organization's break-glass account
 (`breakGlassAccount` in `placement.json`, `seed@imp.example`): a Google
 account in the Workspace directory with no person behind it, which ran the
 bootstrap and keeps the administration of the folder Google gives a creator,
-its key for a recovery by hand. It holds as well the roles it ran the
-bootstrap with, granted by hand before it and taken off by nothing of
-bedrock's ("Bootstrapped by one command", below): Organization Administrator
-and Folder Creator at the organization node, and Billing Account Administrator
-on the billing account, granted by a billing administrator. On the root
-project it holds BigQuery Admin and Service Usage Consumer, which the apply
-keeps, and on each hosting organization's folder Folder Admin, given by its
+its key for a recovery by hand. It holds as well the two roles it ran the
+bootstrap with, granted by hand before it ("Bootstrapped by one command",
+below): Organization Administrator at the organization node, and Billing
+Account Administrator on the billing account, granted by a billing
+administrator; and at the organization node the Folder Creator and Project
+Creator the bootstrap grants it there to make the folder and the root project.
+Nothing of bedrock's takes any of these off. On the root project it holds
+BigQuery Admin and Service Usage Consumer, which the apply keeps, and on each
+hosting organization's folder Folder Admin, given by its
 creation. Beside it, the creating
 identity `imr-create-gbl-tofu@imr-root-gbl-core-c3d4.iam.gserviceaccount.com` holds Folder Creator at the organization node
 and Billing Account Administrator on the billing account, granted by the
@@ -159,16 +161,65 @@ bedrock org bootstrap <dir> --prefix imr --github-organization imp-example --mon
 Before it, by hand, where it happens:
 
 1. In the Google Cloud console, as a super administrator of the Workspace:
-   the break-glass account, and its roles, which `bedrock org preflight`
+   the break-glass account, and its two roles, which `bedrock org preflight`
    checks and the bootstrap checks again before it touches anything:
    - Organization Administrator (`roles/resourcemanager.organizationAdmin`), on the organization
-   - Folder Creator (`roles/resourcemanager.folderCreator`), on the organization
    - Billing Account Administrator (`roles/billing.admin`), on the billing account
 
-   A billing account that belongs to another Google Cloud organization is
+   It needs no other role on the organization: the bootstrap grants it Folder
+   Creator and Project Creator at the organization node itself, to make the
+   folder and the root project, so the Project Creator Google gives a new
+   organization's whole domain may be taken off before the bootstrap. A
+   billing account that belongs to another Google Cloud organization is
    granted by a billing administrator of that organization; the break-glass
    account then sees it, and the bootstrap takes it.
-2. On GitHub, as an owner of the `imp-example` organization
+2. As an Organization Administrator of the Google Cloud organization, in the
+   console with the organization selected (IAM & Admin, Essential Contacts) or
+   at a terminal: the organization's Essential Contact, an address somebody
+   reads, which Google sends its notices about the organization and everything
+   under it to.
+
+   ```bash
+   gcloud essential-contacts create --organization=123456789012 --email=<address> --language=en --notification-categories=billing,legal,security,suspension,technical
+   ```
+
+   Google sets a policy on a new organization that admits only addresses in
+   its own domain (`essentialcontacts.managed.allowedContactDomains`, enforced,
+   with `allowedDomains` `@imp.example`). Where it stands, an
+   address outside the domain is added with the policy lifted and put back as
+   Google set it: grant yourself Organization Policy Administrator, delete the
+   policy, add the contact with the command above, set the policy again from
+   a file, and take the role off.
+
+   ```bash
+   gcloud organizations add-iam-policy-binding 123456789012 --member=user:<you> --role=roles/orgpolicy.policyAdmin
+   gcloud org-policies delete essentialcontacts.managed.allowedContactDomains --organization=123456789012
+   gcloud essential-contacts create --organization=123456789012 --email=<address> --language=en --notification-categories=billing,legal,security,suspension,technical
+   gcloud org-policies set-policy contacts-policy.yaml
+   gcloud organizations remove-iam-policy-binding 123456789012 --member=user:<you> --role=roles/orgpolicy.policyAdmin
+   ```
+
+   `contacts-policy.yaml` is the policy as Google set it (`gcloud org-policies
+   describe essentialcontacts.managed.allowedContactDomains
+   --organization=123456789012`, run before the delete, prints how it
+   stands if it was changed since):
+
+   ```yaml
+   name: organizations/123456789012/policies/essentialcontacts.managed.allowedContactDomains
+   spec:
+     rules:
+     - enforce: true
+       parameters:
+         allowedDomains:
+         - '@imp.example'
+   ```
+
+   A role granted or a policy deleted moments ago takes a few minutes to take
+   effect; a command Google refuses for it is run again. A contact already in
+   place is not affected when the policy comes back. bedrock writes no contact
+   and no policy on the organization. `bedrock org preflight` and the bootstrap
+   print a notice while the organization has none; nothing waits on it.
+3. On GitHub, as an owner of the `imp-example` organization
    (whoever creates it is its first owner): the organization itself; the Bot
    Account `imp-bot` (`githubBotAccount`, a GitHub user that is an
    owner of the organization and acts for no person), with a classic personal
@@ -182,11 +233,16 @@ Before it, by hand, where it happens:
 
 The bootstrap looks before each step and makes what is missing, so a run that
 stopped finishes on the next run in the same directory, whose `placement.json`
-then names everything. In order: the organization's folder `imr` at the
-organization node (the break-glass account's Folder Admin on it, its key for a
-recovery by hand); the root project under it, linked to the billing account
-with its APIs enabled, and the state bucket; the token's secret, its version
-pinned (`githubTokenVersion`); the three GitHub Apps, infrastructure, deployer
+then names everything. In order: the break-glass account's own Folder Creator
+and Project Creator at the organization node, which the bootstrap grants it
+when it has the folder or the root project to make and the account lacks one,
+and which stay; the organization's folder `imr` at the organization
+node (the break-glass account's Folder Admin on it, its key for a recovery by
+hand) and the root project under it, each tried again for up to seven minutes
+while Google does not yet honor a role granted moments ago, the project linked
+to the billing account with its APIs enabled, and the state bucket; the token's
+secret, its version pinned (`githubTokenVersion`); the three GitHub Apps,
+infrastructure, deployer
 and release, made in the browser from the
 manifests bedrock declares (a page the command serves: Create, then Install for
 all repositories, for each) or brought (`--infrastructure-app` with
@@ -199,13 +255,16 @@ same engine the apply trigger runs, the zones as the applier, which Google
 holds as the domains' owner, with a Token Creator on it and on the creating
 identity that the run grants itself and takes off at its end; last what
 Google gave the account as the creator, Owner on the root project and Folder
-Editor on the folder, off, and the check. No key and no token touches the
-computer's disk.
+Editor on the folder, off, and the check. It reads the organization's Essential
+Contacts too, at its end on a first run and after its preflight on a run again,
+and prints a notice when there is none (step 2 above); the notice stops
+nothing. No key and no token touches the computer's disk.
 
 What it leaves: the break-glass account's Folder Admin on the folder, its
-BigQuery Admin and Service Usage Consumer on the root project (the one for the
-billing export's console step, the other for the quota its checks at a terminal
-bill to the project), this repository at its first commit, from
+Folder Creator and Project Creator at the organization node, its BigQuery Admin
+and Service Usage Consumer on the root project (the one for the billing
+export's console step, the other for the quota its checks at a terminal bill to
+the project), this repository at its first commit, from
 which every change goes by pull request, and one step after it, once per
 billing account: the billing export, pointed at the dataset the bootstrap made,
 in the Billing console ("Spend budgets and the billing export", below).

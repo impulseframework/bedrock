@@ -76,6 +76,16 @@ type Fake struct {
 	// IAM has not applied yet.
 	Caller    string
 	Unapplied int
+	// Creator is the member folders and projects are made as. When it is set the
+	// stand-in keeps Google's rule for their making: the creator holds Folder Creator for
+	// a folder, or Project Creator for a project, on the parent it is made under or on a
+	// folder or organization node above it (Policies; Folders records each folder's
+	// parent), or the creation is refused with the PermissionDenied Resource Manager
+	// answers, and nothing is made. Unhonored is how many more such creations are refused
+	// although the creator holds the role: a grant made moments ago, which IAM has not
+	// applied yet.
+	Creator   string
+	Unhonored int
 
 	// Roles by "project/id"; Policies by resource (projects/P, folders/F,
 	// organizations/O, billingAccounts/B, serviceAccounts/E); BucketPolicies by bucket;
@@ -88,6 +98,9 @@ type Fake struct {
 
 	// OrgPolicies by resource name (folders/F/policies/C).
 	OrgPolicies map[string]*root.Policy
+	// Contacts are the Essential Contacts set on each organization, by its numeric id,
+	// counted: what the bootstrap reads.
+	Contacts map[string]int
 	// PolicyQuota is Google's quota on the Org Policy calls, which the stand-in keeps
 	// when it is set; nil keeps none.
 	PolicyQuota *PolicyQuota
@@ -146,8 +159,8 @@ func New() *Fake {
 		Datasets: map[string]string{}, DatasetTables: map[string][]root.TableInfo{},
 		Connections: map[string]root.Connection{}, Links: map[string]string{}, Triggers: map[string]*root.Trigger{}, ConnectionPolicies: map[string][]org.Binding{},
 		Roles: map[string]root.Role{}, Policies: map[string][]org.Binding{}, BucketPolicies: map[string][]root.ConditionedBinding{}, Enabled: map[string][]string{}, BillingOf: map[string]string{},
-		OrgPolicies: map[string]*root.Policy{},
-		Locked:      map[string][]byte{}, Objects: map[string][]byte{},
+		OrgPolicies: map[string]*root.Policy{}, Contacts: map[string]int{},
+		Locked: map[string][]byte{}, Objects: map[string][]byte{},
 		Unowned: map[string]bool{}, Tokens: map[string]string{}, Unseen: map[string]bool{}, Verified: map[string]bool{},
 	}
 }
@@ -186,6 +199,9 @@ func (f *Fake) Clients(c *root.Clients) {
 	}
 	c.Builds = func(context.Context) (root.Builds, error) { return f, nil }
 	c.IAM = func(context.Context) (root.IAM, error) { return f, nil }
+	c.Contacts = func(_ context.Context, project string) (org.ContactReader, error) {
+		return &contactReader{f: f, billedTo: project}, nil
+	}
 	c.Locks = func(context.Context) (root.Locks, error) { return f, nil }
 	c.Budgets = func(context.Context, string) (budgets.Client, error) { return f, nil }
 	c.BudgetsAs = func(_ context.Context, identity string) (budgets.Client, error) {
@@ -1203,7 +1219,8 @@ func (f *Fake) FindFolder(_ context.Context, parent, displayName string) (string
 }
 
 // Held answers that the caller holds every permission asked on the folder or the project:
-// this stand-in refuses no call for a grant its caller lacks.
+// the stand-in refuses a call for a grant its caller lacks only where Caller or Creator
+// names the caller, and Held reads neither.
 func (f *Fake) Held(_ context.Context, resource string, permissions []string) ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -1221,11 +1238,62 @@ func (f *Fake) CreateFolder(_ context.Context, parent, displayName string) (stri
 	if err := f.call("CreateFolder", parent, displayName); err != nil {
 		return "", err
 	}
+	if err := f.creates("resourcemanager.folders.create", parent, "roles/resourcemanager.folderCreator"); err != nil {
+		return "", err
+	}
 	f.next++
 	id := strconv.FormatInt(900000000000+f.next, 10)
 	f.Folders[parent+"|"+displayName] = id
 
 	return id, nil
+}
+
+// creates keeps Google's rule for the making of a folder or a project under the parent
+// (a folder or the organization node): with no Creator named there is none. With one,
+// the creator holds the role on the parent or above it and IAM has applied the grant
+// (Unhonored, counted down by each creation refused for it), or the answer is the
+// PermissionDenied Resource Manager gives for the permission.
+func (f *Fake) creates(permission, parent, role string) error {
+	if f.Creator == "" {
+		return nil
+	}
+	held := slices.ContainsFunc(f.lineage(parent), func(resource string) bool {
+		return slices.ContainsFunc(f.Policies[resource], func(b org.Binding) bool {
+			return b.Role == role && slices.Contains(b.Members, f.Creator)
+		})
+	})
+	if held && f.Unhonored == 0 {
+		return nil
+	}
+	if held {
+		f.Unhonored--
+	}
+
+	return status.Errorf(codes.PermissionDenied, "Permission '%s' denied on resource '%s' (or it may not exist).", permission, parent)
+}
+
+// lineage is the resource and each folder above it up to its organization node, nearest
+// first, as Folders (keyed parent|name) records the folders' parents.
+func (f *Fake) lineage(resource string) []string {
+	lineage := []string{resource}
+	for strings.HasPrefix(resource, "folders/") {
+		id := strings.TrimPrefix(resource, "folders/")
+		parent := ""
+		for key, folder := range f.Folders {
+			if folder == id {
+				parent, _, _ = strings.Cut(key, "|")
+
+				break
+			}
+		}
+		if parent == "" {
+			break
+		}
+		lineage = append(lineage, parent)
+		resource = parent
+	}
+
+	return lineage
 }
 
 // ProjectExists reports whether the project is there.
@@ -1280,6 +1348,9 @@ func (f *Fake) CreateProject(_ context.Context, id, displayName, folder string, 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.call("CreateProject", id, displayName, "folders/"+folder); err != nil {
+		return err
+	}
+	if err := f.creates("resourcemanager.projects.create", "folders/"+folder, "roles/resourcemanager.projectCreator"); err != nil {
 		return err
 	}
 	f.Projects[id] = true
@@ -1631,4 +1702,30 @@ func (v *verifier) Verify(_ context.Context, domain string) (bool, error) {
 // Close releases nothing.
 func (*verifier) Close() error {
 	return nil
+}
+
+// --- Essential Contacts ---
+
+// contactReader is the stand-in's Essential Contacts reader, opened to bill its reads to
+// one project.
+type contactReader struct {
+	f        *Fake
+	billedTo string
+}
+
+// OrganizationContacts is how many Essential Contacts the organization has; the stand-in
+// records the project the reader was opened to bill the read to.
+func (r *contactReader) OrganizationContacts(_ context.Context, organizationID string) (int, error) {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	if err := r.f.call("OrganizationContacts", organizationID, r.billedTo); err != nil {
+		return 0, err
+	}
+
+	return r.f.Contacts[organizationID], nil
+}
+
+// Close counts the client closed, as the stand-in's own seams do.
+func (r *contactReader) Close() error {
+	return r.f.Close()
 }

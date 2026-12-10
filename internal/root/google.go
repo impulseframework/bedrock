@@ -330,7 +330,10 @@ type Clients struct {
 	// they see, and the permission tests of the preflight.
 	Discovery   DiscoveryFunc
 	Permissions org.PermissionTesterFunc
-	Sleep       deploy.SleepFunc
+	// Contacts is the bootstrap's read of how many Essential Contacts the organization
+	// has; nil, and the bootstrap says the read was not made.
+	Contacts org.ContactReaderFunc
+	Sleep    deploy.SleepFunc
 	// Clone makes the bootstrap's directory a clone of the repository it pushed, at the
 	// commit (GitClone runs git); nil leaves the rendered files alone and the bootstrap
 	// says how to clone.

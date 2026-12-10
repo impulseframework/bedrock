@@ -171,7 +171,7 @@ func TestRootPlacementValidate(t *testing.T) {
 	}
 }
 
-// TestRootBootstrapRoles: a root organization's bootstrap needs three roles of the
+// TestRootBootstrapRoles: a root organization's bootstrap needs two roles of the
 // break-glass account, each named in the README with its id; a hosting organization,
 // which its root organization creates, needs none.
 func TestRootBootstrapRoles(t *testing.T) {
@@ -185,7 +185,7 @@ func TestRootBootstrapRoles(t *testing.T) {
 	for _, r := range roles {
 		titles = append(titles, r.Title)
 	}
-	want := []string{"Organization Administrator", "Folder Creator", "Billing Account Administrator"}
+	want := []string{"Organization Administrator", "Billing Account Administrator"}
 	if !slices.Equal(titles, want) {
 		t.Errorf("a root organization's BootstrapRoles() = %v, want %v", titles, want)
 	}

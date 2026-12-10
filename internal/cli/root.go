@@ -103,12 +103,14 @@ type deps struct {
 // IAM policy read (org check's owner report), the API Keys API's list (org check's API
 // key report) and its writes as a layer identity (org apply), Cloud Domains' registration
 // read (org check's registration report), and the permission tests on the organization
-// and the billing account (org preflight).
+// and the billing account and the read of the organization's Essential Contacts (org
+// preflight).
 type orgClients struct {
 	policies      org.PolicyReaderFunc
 	keys          org.KeyListerFunc
 	registrations domain.RegistrationReaderFunc
 	permissions   org.PermissionTesterFunc
+	contacts      org.ContactReaderFunc
 	// keysAs opens the API Keys API as an impersonated identity, for org apply's
 	// restriction of Firebase's browser key as the environment's layer identity;
 	// googleAs opens Google Cloud as the root organization's creating identity, for
@@ -138,7 +140,7 @@ func newRoot() *cobra.Command {
 		secrets:  secret.NewSecretManager,
 		projects: where.NewProjects,
 		org: &orgClients{
-			policies: org.NewPolicyReader, keys: org.NewKeyLister, registrations: domain.NewRegistrationReader, permissions: org.NewPermissionTester, keysAs: org.NewKeyClientAs, googleAs: create.NewGoogleAs,
+			policies: org.NewPolicyReader, keys: org.NewKeyLister, registrations: domain.NewRegistrationReader, permissions: org.NewPermissionTester, contacts: org.NewContactReader, keysAs: org.NewKeyClientAs, googleAs: create.NewGoogleAs,
 			root: rootClients(), openURL: openBrowser,
 		},
 		github:      github.Open,
@@ -162,7 +164,7 @@ func rootClients() *rootorg.Clients {
 		OrgPolicies: rootorg.NewOrgPolicies,
 		Secrets:     rootorg.NewSecrets, DNS: rootorg.NewDNS, DNSAs: rootorg.NewDNSAs, Verifier: rootorg.NewVerifierAs, Builds: rootorg.NewBuilds, IAM: rootorg.NewIAM, Locks: rootorg.NewLocks,
 		Budgets: rootorg.NewBudgets, BudgetsAs: rootorg.NewBudgetsAs, Datasets: rootorg.NewDatasets,
-		GitHub: rootorg.GitHubClient, Store: deploy.NewStorage, Discovery: rootorg.NewDiscovery, Permissions: org.NewPermissionTester, Sleep: deploy.Sleep,
+		GitHub: rootorg.GitHubClient, Store: deploy.NewStorage, Discovery: rootorg.NewDiscovery, Permissions: org.NewPermissionTester, Contacts: org.NewContactReader, Sleep: deploy.Sleep,
 		Clone: rootorg.GitClone,
 	}
 }

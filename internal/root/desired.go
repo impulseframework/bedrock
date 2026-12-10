@@ -43,6 +43,7 @@ const (
 	roleServiceAccountUser   = "roles/iam.serviceAccountUser"
 	roleObjectUser           = "roles/storage.objectUser"
 	roleFolderCreator        = "roles/resourcemanager.folderCreator"
+	roleProjectCreator       = "roles/resourcemanager.projectCreator"
 	roleBillingAdmin         = "roles/billing.admin"
 	roleBigQueryMetadata     = "roles/bigquery.metadataViewer"
 	roleBigQueryUser         = "roles/bigquery.user"
@@ -55,10 +56,11 @@ const (
 // the identities and the creation's impersonation, Cloud Resource Manager and Service
 // Usage for the creation of hosting organizations, Cloud Billing and its budgets for
 // their billing links and budgets, Cloud Storage for the state bucket, Cloud Logging
-// for the triggers' logs, Site Verification for the domains' ownership.
+// for the triggers' logs, Site Verification for the domains' ownership, Essential
+// Contacts for the read of the organization's contacts, which is billed to this project.
 var Services = []string{
 	"bigquery.googleapis.com", "bigquerydatatransfer.googleapis.com", "billingbudgets.googleapis.com", "cloudbilling.googleapis.com", "cloudbuild.googleapis.com", "cloudresourcemanager.googleapis.com",
-	"dns.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com", "logging.googleapis.com", "orgpolicy.googleapis.com",
+	"dns.googleapis.com", "essentialcontacts.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com", "logging.googleapis.com", "orgpolicy.googleapis.com",
 	"secretmanager.googleapis.com", "serviceusage.googleapis.com", "siteverification.googleapis.com", "storage.googleapis.com",
 }
 

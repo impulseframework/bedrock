@@ -53,28 +53,27 @@ type broughtFlags struct {
 	app, key string
 }
 
-func newOrgBootstrap(d deps) *cobra.Command {
-	f := &bootstrapFlags{brought: map[org.AppRole]*broughtFlags{}}
-	cmd := &cobra.Command{
-		Use:   bootstrapCommand + " <dir>",
-		Short: "Make the root organization, the one thing made by hand, as the break-glass account",
-		Long: `bootstrap makes a root organization: the one thing made by hand, by this one command, run once
+// orgBootstrapLong is the help of bedrock org bootstrap: what it needs, what it makes,
+// in order, and the root organization without a cloud.
+const orgBootstrapLong = `bootstrap makes a root organization: the one thing made by hand, by this one command, run once
 at a terminal with the break-glass account's credentials (gcloud auth application-default login).
 From it every hosting organization is created by pull request (bedrock org create in the
 repository it makes). It looks before each step and makes what is missing, so a run that
 stopped finishes on the next run with the same directory.
 
-What it needs: the break-glass account holding Organization Administrator and Folder Creator
-at the organization node and Billing Account Administrator on the billing account (org
-preflight checks them first; README.md, "Bootstrapped by one command"); the GitHub
-organization, with the GitHub Bot Account an owner of it and Google's Cloud Build GitHub App
-installed on it for all repositories; and the Bot Account's token, a classic personal access
-token with the repo, read:user and read:org scopes, in GITHUB_TOKEN or typed at the prompt
-(it goes into Secret Manager, where every Cloud Build connection authorizes with it, and
-nowhere else).
+What it needs: the break-glass account holding Organization Administrator at the organization
+node, the one role it is granted there by hand, and Billing Account Administrator on the
+billing account (org preflight checks them first; README.md, "Bootstrapped by one command");
+the GitHub organization, with the GitHub Bot Account an owner of it and Google's Cloud Build
+GitHub App installed on it for all repositories; and the Bot Account's token, a classic
+personal access token with the repo, read:user and read:org scopes, in GITHUB_TOKEN or typed
+at the prompt (it goes into Secret Manager, where every Cloud Build connection authorizes with
+it, and nowhere else).
 
-What it makes, in order: the organization's folder at the organization node (the break-glass
-account's Folder Admin on it, its key for a recovery by hand); the root project under it,
+What it makes, in order: the break-glass account's own Folder Creator and Project Creator at
+the organization node, where it lacks one and the folder or the root project is still to make
+(they stay); the organization's folder at the organization node (the break-glass account's
+Folder Admin on it, its key for a recovery by hand); the root project under it,
 <prefix>-root-gbl-core-<suffix>, linked to the billing account with its APIs enabled, and the
 state bucket; the token's secret; the three GitHub Apps, infrastructure, deployer and release,
 made in your browser from the manifests bedrock declares (a page this command serves: Create,
@@ -90,8 +89,11 @@ domains (--domain) with DNSSEC, the Cloud Build connection, the repository link 
 triggers, the GitHub organization's immutable releases, on for every repository, the
 repository's settings and ruleset with the infrastructure app as its bypass actor; last what
 Google gave the account as the creator, Owner on the root project and Folder Editor on the
-folder, off, and the check. No terraform: the root organization is bedrock's own
-bookkeeping, kept true by API on every merge.
+folder, off, and the check. It reads the organization's Essential Contacts too, after its
+preflight when placement.json records the root project and at its end on a first run, and
+prints a notice when there is none (README.md, "Bootstrapped by one command", step 2); the
+notice stops nothing. No terraform: the root organization is bedrock's own bookkeeping, kept
+true by API on every merge.
 
 The discovery decides what the credentials show: whose they are (the break-glass account),
 the one organization and the one open billing account they see, or --organization (its
@@ -121,8 +123,15 @@ commit, and the check. A key goes from GitHub's answer into its GitHub secret an
 no later run, since GitHub never gives a sealed key back: a run again acts with a key
 generated anew on the infrastructure app's settings page (--infrastructure-app with
 --infrastructure-key). A bedrock built from a checkout pins nothing here; the workflow waits
-for the pin bedrock upgrade records.`,
-		Args: cobra.ExactArgs(1),
+for the pin bedrock upgrade records.`
+
+func newOrgBootstrap(d deps) *cobra.Command {
+	f := &bootstrapFlags{brought: map[org.AppRole]*broughtFlags{}}
+	cmd := &cobra.Command{
+		Use:   bootstrapCommand + " <dir>",
+		Short: "Make the root organization, the one thing made by hand, as the break-glass account",
+		Long:  orgBootstrapLong,
+		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return d.orgBootstrap(cmd, args[0], f)
 		},
@@ -625,9 +634,12 @@ Next, each where it happens:
      hosting organization").
 The break-glass account keeps Folder Admin on the folder %s, its key for a recovery by hand,
 and on the root project BigQuery Admin, for the export, and Service Usage Consumer, for the
-quota its checks at a terminal bill to the project. It holds as well the roles it ran this
-bootstrap with, which nothing of bedrock's takes off: Organization Administrator and Folder
-Creator at the organization node, and Billing Account Administrator on the billing account
-(README.md, "Several organizations"). Nothing else is done by hand.
+quota its checks at a terminal bill to the project. At the organization node it holds
+Organization Administrator, granted by hand; the Folder Creator and Project Creator a
+bootstrap grants it there, to make the folder and the root project, stay until a person takes
+them off. On the billing account it holds Billing Account Administrator, granted by hand.
+Nothing of bedrock's takes any of these off (README.md, "Several organizations"). Nothing else
+is done by hand, apart from the organization's Essential Contact where a notice above says it
+has none (README.md, "Bootstrapped by one command", step 2).
 `, where, org.ExportDataset, p.RootProject(), p.Prefix)
 }

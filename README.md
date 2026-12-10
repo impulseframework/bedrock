@@ -2645,7 +2645,7 @@ fails on it.
 bedrock org bootstrap ../imr-root-infrastructure --prefix imr --github-organization impulseframework   # the root organization, the one thing made by hand: one command, as the break-glass account
 bedrock org bootstrap ../imf-root-infrastructure --no-cloud --prefix imf --github-organization impulseframework --public-library impulse   # a root organization without a cloud: libraries alone, kept on GitHub
 bedrock org new ../infrastructure --placement placement.json   # a hosting organization's foundation rendered from its placement (bedrock org create writes one)
-bedrock org preflight                                           # the break-glass account's three roles, which the bootstrap checks itself
+bedrock org preflight                                           # the break-glass account's two roles, which the bootstrap checks itself, and whether the organization has an Essential Contact
 bedrock org render                                              # after a placement change
 bedrock org check                                               # the committed layers against the placement
 bedrock org register quill ../quill                             # an application joins the foundation; its first placement.json is written into its checkout
@@ -2713,16 +2713,20 @@ application-default login`): `--prefix` and `--github-organization`; `--organiza
 `--billing-account` when the account sees more than one (it asks otherwise); `--domain`
 for each domain delegated to it, `--key-operator` for each member who rotates a key,
 `--region` (us-central1 unless named), `--default-branch`, `--approving-reviews`,
-`--label` and `--app-prefix`, the three GitHub Apps' name prefix. It checks the three
+`--label` and `--app-prefix`, the three GitHub Apps' name prefix. It checks the two
 roles `org preflight` checks first, then looks before each step and makes what is
 missing, so a run that stopped finishes on the next run in the same directory, whose
 `placement.json` records everything made. In order: the Bot Account's token, read from
 `GITHUB_TOKEN` or asked for without echo (a classic personal access token of the `repo`,
 `read:user` and `read:org` scopes; the bootstrap checks that it is the account's and the
-account an owner of the GitHub organization); the organization's folder at the
-organization node, named after the prefix; the root project `<prefix>-root-gbl-core-
-<suffix>` under it, linked to the billing account with its APIs enabled, and the state
-bucket `<prefix>-root-gbl-state-<suffix>`; the token's secret, its first version pinned
+account an owner of the GitHub organization); the break-glass account's own Folder
+Creator and Project Creator at the organization node, which the bootstrap grants it when
+it has the folder or the root project to make and the account lacks one, and which stay;
+the organization's folder at the organization node, named after the prefix, and the root
+project `<prefix>-root-gbl-core-<suffix>` under it, each tried again for up to seven
+minutes while Google does not yet honor a role granted moments ago, the project linked to
+the billing account with its APIs enabled, and the state bucket
+`<prefix>-root-gbl-state-<suffix>`; the token's secret, its first version pinned
 (`githubTokenVersion`), every connection naming its alias `current`; the three GitHub Apps,
 infrastructure, deployer and release, made in the browser from the manifests bedrock
 declares (a page the command serves on the computer: Create, then Install for all
@@ -2733,21 +2737,27 @@ its version pinned; the Cloud Build installation found through the infrastructur
 the repository `<prefix>-root-infrastructure`, private in the GitHub organization, with
 the placement and the rendered README as its first commit; then everything the apply keeps
 true, through the same engine the apply trigger runs; last what Google gave it as the
-creator, Owner on the root project and Folder Editor on the folder, off; and the check. No key and no token touches the computer's disk. The IAM grants
-above the folder are the bootstrap's own, never a hand step: Folder Creator at the
-organization node and Billing Account Administrator on the billing account for the
-creating identity `<prefix>-create-gbl-tofu`, Organization Policy Administrator at the node
-for the applier and Organization Policy Viewer for the planner (Google grants those two
-there and nowhere lower; with them the root organization sets the organization-policy
+creator, Owner on the root project and Folder Editor on the folder, off; and the check.
+It also reads the organization's Essential Contacts, after its preflight when
+`placement.json` records the root project and at its end on a first run, and prints a
+notice when there is none (step 2 of the setup list below); the notice stops nothing. No
+key and no token touches the computer's disk. The IAM grants
+above the folder are the bootstrap's own, never a hand step: Folder Creator and Project
+Creator at the organization node for the break-glass account, which stay; Folder Creator
+at the organization node and Billing Account Administrator on the billing account for the
+creating identity `<prefix>-create-gbl-tofu`, Organization Policy Administrator at the
+node for the applier and Organization Policy Viewer for the planner (Google grants those
+two there and nowhere lower; with them the root organization sets the organization-policy
 baseline on each hosting organization's folders, the rendered README's "The
 organization-policy baseline"), and its own working grants, which it takes off at the end.
-What it leaves is the break-glass account's Folder Admin on the
-folder, its key for a recovery by hand, with BigQuery Admin and Service Usage Consumer on
-the root project, which the apply keeps (the one for the billing export's console step, the
-other for the quota its checks at a terminal bill to the project), and the repository at
-its first commit, from which
-every change goes by pull request. The roles the account ran the bootstrap with, above the
-folder, are granted by hand before it, and nothing of bedrock's takes them off.
+What it leaves is the break-glass account's Folder Admin on the folder, its key for a
+recovery by hand, its Folder Creator and Project Creator at the organization node, and
+BigQuery Admin and Service Usage Consumer on the root project, which the apply keeps (the
+one for the billing export's console step, the other for the quota its checks at a
+terminal bill to the project), and the repository at its first commit, from which every
+change goes by pull request. The two roles the account ran the bootstrap with,
+Organization Administrator on the organization and Billing Account Administrator on the
+billing account, are granted by hand before it, and nothing of bedrock's takes them off.
 
 What the apply keeps true, from `placement.json`, section by section: the root project's
 APIs; the runner identities `<prefix>-root-gbl-planner` and `<prefix>-root-gbl-applier`
@@ -2852,7 +2862,7 @@ is one like any other, and the live domain check decides whether it is delegated
 by a label; each may declare the records its zone carries (`records`, in the root README). The placement refuses the
 fields of the hosting model (`appsDomain`, `spanner.config`, `teamGroups`, `applications`
 and the rest), and a hosting organization's refuses `domains`. `org preflight` checks the
-three roles the bootstrap needs (below), and nothing for a hosting organization, which its
+two roles the bootstrap needs (below), and nothing for a hosting organization, which its
 root organization creates; `org new`, `org register`, `org place`, `org teardown`, `org
 serve`, `org hostnames` and `org retire` refuse a root organization, since there is
 nothing for them to act on; `org destroy` deletes the root project, and with it the
@@ -2973,37 +2983,53 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
 
 1. In the Google Cloud console, as a super administrator of the Workspace: the
    break-glass account, a Google account with no person behind it, holding Organization
-   Administrator and Folder Creator at the organization node and Billing Account
-   Administrator on the billing account (granted by a billing administrator of the
-   Google Cloud organization the account belongs to, when that is another one).
-2. On GitHub, as an owner of the organization: the organization itself, its Bot Account
+   Administrator on the organization, the one role it is granted there by hand, and
+   Billing Account Administrator on the billing account (granted by a billing
+   administrator of the Google Cloud organization the account belongs to, when that is
+   another one). The bootstrap grants the account the Folder Creator and Project Creator
+   it needs itself, so the Project Creator Google gives a new organization's whole domain
+   may be taken off before it.
+2. In the Google Cloud console, as an Organization Administrator, with the organization
+   selected (IAM & Admin, Essential Contacts), or with `gcloud essential-contacts`: the
+   organization's Essential Contact, an address somebody reads, which Google sends its
+   notices about the organization and everything under it to. Google sets a policy on a
+   new organization that admits only addresses in its own domain
+   (`essentialcontacts.managed.allowedContactDomains`); where it stands, an address
+   outside the domain is added with the policy lifted and put back as Google set it:
+   Organization Policy Administrator (`roles/orgpolicy.policyAdmin`) granted to yourself
+   on the organization, the policy deleted there, the contact added, the policy set
+   again, and the role taken off. A contact already in place is not affected when the
+   policy comes back. bedrock writes no contact and no policy on the organization.
+   `bedrock org preflight` and the bootstrap print a notice while the organization has
+   none; nothing waits on it.
+3. On GitHub, as an owner of the organization: the organization itself, its Bot Account
    with a classic personal access token (`repo`, `read:user`, `read:org`), and Google's
    Cloud Build GitHub App installed on the organization for all repositories as the Bot
    Account (GitHub prerequisites, below).
-3. In a terminal, as the break-glass account: `gcloud auth application-default login`,
+4. In a terminal, as the break-glass account: `gcloud auth application-default login`,
    then `bedrock org bootstrap <dir> --prefix <prefix> --github-organization <login>
    --monthly-budget <units>`, with the token in `GITHUB_TOKEN` or typed when asked, and
    a browser for the three GitHub Apps. From here the root organization's two triggers
    run on its repository, and the delegation of each domain is the customer's (`bedrock
    domain check`).
-4. In the Billing console, as the break-glass account, once per billing account: the
+5. In the Billing console, as the break-glass account, once per billing account: the
    billing export (standard usage cost, detailed usage cost and pricing), pointed at the
    dataset `billing` in the root project, which the bootstrap made; `bedrock org check`
    reports a finding until the tables land.
-5. In the Workspace Admin console: one team group per environment of the hosting
+6. In the Workspace Admin console: one team group per environment of the hosting
    organization to come (`teamGroups`).
-6. In the root organization's repository: `bedrock org create <prefix>`, the record
+7. In the root organization's repository: `bedrock org create <prefix>`, the record
    filled in (its spend budget among the rest, `monthlyBudget`), `bedrock org create
    <prefix>` again, and the pull request. The merge creates the organization, repository
    and all, budget included, and opens the hand-off pull request, whose merge records
    its folder.
-7. In the Admin console of the Workspace whose people they hold, for each application
+8. In the Admin console of the Workspace whose people they hold, for each application
    before its first sign-in: its role groups, `<group prefix><role>@<domain>`, made by
    the organization in its own Workspace for its own people and by a customer in the
    customer's own for theirs, each set so that its members can view its member list,
    since the sign-in reads a person's groups with the person's own token and Google
    leaves out a group whose member list the person may not view.
-8. After the first apply of 2-net: `bedrock domain check`.
+9. After the first apply of 2-net: `bedrock domain check`.
 
 The organization's placement names its GitHub Bot Account (`githubBotAccount`):
 the login of a GitHub user that belongs to the GitHub organization as an owner and acts for
@@ -3054,20 +3080,28 @@ backends carry none).
 
 `org preflight` is the check before the bootstrap, which the bootstrap repeats before it
 touches anything. The bootstrap runs as the break-glass account (`breakGlassAccount` in
-the placement), before any identity exists, so that account must hold three roles above
-the organization's folder. Run with the account's Application Default Credentials (`gcloud
-auth application-default login`) in a root organization's repository, it asks Google which
+the placement), before any identity exists, so that account must hold two roles above the
+organization's folder, one on the organization and one on the billing account. Run with
+the account's Application Default Credentials (`gcloud auth application-default login`)
+in a root organization's repository, it asks Google which
 of the permissions the bootstrap needs the caller holds: on the organization
 `placement.json` names (Cloud Resource Manager's `testIamPermissions`) and on its billing
 account (Cloud Billing's). The roles are Organization Administrator at the organization
-node, for the creating identity's Folder Creator there and the bootstrap's own working
-grants, which it takes off at the end; Folder Creator at the organization node, for the
-organization's folder; and Billing Account Administrator on the billing account, for the
+node, for the account's own Folder Creator and Project Creator there, with which the
+bootstrap makes the organization's folder and the root project, for the creating
+identity's Folder Creator there, and for the bootstrap's own working grants, which it
+takes off at the end; and Billing Account Administrator on the billing account, for the
 root project's link and the creating identity's administration of the account, with which
 each hosting organization's identities get their billing grants. Everything else happens
 under the folder, where the bootstrap is the creator. It prints one line per role, `holds`
 or `missing` with the permissions tested, and exits 1 when a role is missing, saying who
-grants it where, or when it could not check (no credentials, or an API that refused). A
+grants it where, or when it could not check (no credentials, or an API that refused).
+When both roles are held it also reads the organization's Essential Contacts, the read
+billed to the root project `placement.json` records: with none it prints a notice that
+names the step where one is added (the rendered README, "Bootstrapped by one command",
+step 2; step 2 of the list above) and exits 0 all the same, and with some it says how
+many. A read it could not make is said in one line and fails nothing; with no root
+project recorded yet there is no read, and the bootstrap makes it at its end. A
 hosting organization has no preflight: its root organization creates it.
 
 `org secrets check` runs in the root organization's repository, which holds the GitHub

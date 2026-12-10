@@ -1,12 +1,14 @@
 // bootstrap.go is bedrock org bootstrap: the one thing made by hand, a root
 // organization, by one command run as the break-glass account. It looks before every
 // step and makes what is missing, so a run that stopped halfway finishes on the next:
-// the preflight, the Bot Account's token checked, the folder, the root project with its
-// billing link and its APIs, the state bucket, the token secret, the three GitHub Apps
-// (made in the browser from their manifests, or brought and held to them) with their
-// keys in Secret Manager, the Cloud Build GitHub App's installation found, the repository
-// made and pushed, the engine's apply (secrets, grants, zones, connection, triggers,
-// rules), the break-glass account's working grant taken off, and the check.
+// the preflight, the Bot Account's token checked, the account's own Folder Creator and
+// Project Creator at the organization node, granted where it lacks them, the folder,
+// the root project with its billing link and its APIs, the state bucket, the token
+// secret, the three GitHub Apps (made in the browser from their manifests, or brought
+// and held to them) with their keys in Secret Manager, the Cloud Build GitHub App's
+// installation found, the repository made and pushed, the engine's apply (secrets,
+// grants, zones, connection, triggers, rules), the break-glass account's working grant
+// taken off, and the check.
 
 package root
 
@@ -76,6 +78,28 @@ const (
 	grantPoll   = 10 * time.Second
 	// defaultFlowTimeout is how long the browser flow may take.
 	defaultFlowTimeout = 45 * time.Minute
+	// creatorApplies is the longest the bootstrap tries again the making of the folder,
+	// or of the root project, that Google refuses for a permission although the account
+	// holds the role, granted moments ago; the tries start creatorFirstWait apart, each
+	// wait twice the one before it and none longer than creatorLongestWait. They are the
+	// engine's waits for a grant IAM has not applied yet, from the quotation of IAM's
+	// documentation above actAsApplies.
+	creatorApplies     = actAsApplies
+	creatorFirstWait   = actAsFirstWait
+	creatorLongestWait = actAsLongestWait
+)
+
+// creator is a role the bootstrap grants the break-glass account at the organization
+// node: its id, its title, and what the account makes with it.
+type creator struct {
+	role, title, makes string
+}
+
+// The two roles the bootstrap grants the break-glass account, which holds Organization
+// Administrator there and so may grant them, in the order it makes what they are for.
+var (
+	folderCreator  = creator{role: roleFolderCreator, title: "Folder Creator", makes: "the organization's folder"}
+	projectCreator = creator{role: roleProjectCreator, title: "Project Creator", makes: "the root project"}
 )
 
 // bootstrap is one run.
@@ -112,6 +136,11 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	if !org.Preflight(ctx, b.p, clients.Permissions, out) {
 		return nil, errors.New("the preflight did not pass; nothing was made")
 	}
+	// The organization's Essential Contacts are read with the call billed to the root
+	// project: here on a run again, whose placement records the project, and at the end
+	// on a first run, once seed has made and recorded it.
+	contactsNow := b.quotaProject() != ""
+	b.contactsNotice(ctx, contactsNow)
 	bot, err := b.botAccount(ctx)
 	if err != nil {
 		return nil, err
@@ -168,10 +197,21 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	if err != nil {
 		return nil, err
 	}
+	b.contactsNotice(ctx, !contactsNow)
 	fmt.Fprintf(out, "Bootstrapped the %s root organization as %s: folder %s, project %s, repository %s/%s at %s. The Bot Account is %s; the apps are %s.\n",
 		b.p.Prefix, b.p.BreakGlassAccount, folder, b.p.Projects[org.RootProjectKey], b.p.GithubOrganization, b.p.SourceRepo, short(commit), bot, b.appIDs())
 
 	return &BootstrapResult{Placement: b.p, Commit: commit, Cloned: cloned, Report: report}, nil
+}
+
+// contactsNotice reads the organization's Essential Contacts and says what it found
+// (org.ContactsNotice) when now is true, and does nothing otherwise: a run reads them
+// once, right after its preflight or at its end.
+func (b *bootstrap) contactsNotice(ctx context.Context, now bool) {
+	if !now {
+		return
+	}
+	org.ContactsNotice(ctx, b.p, b.clients.Contacts, b.out)
 }
 
 // check refuses a draft that lacks what the bootstrap cannot find out.
@@ -198,7 +238,7 @@ func (b *bootstrap) check() error {
 		return errors.New("no token of the Bot Account: GITHUB_TOKEN, or the prompt")
 	}
 	b.req.Token = bytes.TrimSpace(b.req.Token)
-	if b.clients.GitHub == nil || b.clients.Permissions == nil || b.clients.Google == nil || b.clients.Secrets == nil {
+	if b.clients.GitHub == nil || b.clients.Permissions == nil || b.clients.Google == nil || b.clients.Secrets == nil || b.clients.IAM == nil {
 		return errors.New("the bootstrap's clients are not all wired")
 	}
 
@@ -241,7 +281,15 @@ func (b *bootstrap) seed(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if folder == "" {
-		if folder, err = b.google.CreateFolder(ctx, parent, p.Prefix); err != nil {
+		if err := b.grantCreators(ctx, folderCreator, projectCreator); err != nil {
+			return "", err
+		}
+		if err := b.honored(ctx, folderCreator, "the folder "+p.Prefix, func() error {
+			var err error
+			folder, err = b.google.CreateFolder(ctx, parent, p.Prefix)
+
+			return err
+		}); err != nil {
 			return "", err
 		}
 		fmt.Fprintf(b.out, "Created the folder %s at the organization node: %s.\n", p.Prefix, folder)
@@ -278,7 +326,12 @@ func (b *bootstrap) seed(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if !exists {
-		if err := b.google.CreateProject(ctx, project, p.Prefix+"-"+org.RootProjectKey+"-gbl-core", folder, p.ProjectLabels(org.RootProjectKey, org.RootProjectKey)); err != nil {
+		if err := b.grantCreators(ctx, projectCreator); err != nil {
+			return "", err
+		}
+		if err := b.honored(ctx, projectCreator, "the project "+project, func() error {
+			return b.google.CreateProject(ctx, project, p.Prefix+"-"+org.RootProjectKey+"-gbl-core", folder, p.ProjectLabels(org.RootProjectKey, org.RootProjectKey))
+		}); err != nil {
 			return "", err
 		}
 		fmt.Fprintf(b.out, "Created the project %s under the folder.\n", project)
@@ -315,6 +368,82 @@ func (b *bootstrap) seed(ctx context.Context) (string, error) {
 	}
 
 	return folder, nil
+}
+
+// grantCreators grants the break-glass account, at the organization node, each role
+// wanted that the node's bindings do not name the account in by itself (a group's or a
+// domain's binding does not count), and says so. It grants no other role, to no other
+// member, and takes nothing off: the roles stay after the bootstrap.
+func (b *bootstrap) grantCreators(ctx context.Context, wanted ...creator) error {
+	p := b.p
+	account := "user:" + p.BreakGlassAccount
+	iam, err := b.clients.IAM(ctx)
+	if err != nil {
+		return err
+	}
+	defer iam.Close()
+	bindings, err := iam.OrganizationPolicy(ctx, p.OrganizationID)
+	if err != nil {
+		return err
+	}
+	var titles, makes []string
+	for _, c := range wanted {
+		if holds(bindings, c.role, account) {
+			continue
+		}
+		if err := iam.GrantOrganization(ctx, p.OrganizationID, c.role, account); err != nil {
+			b.granted(titles, makes)
+
+			return err
+		}
+		titles = append(titles, c.title)
+		makes = append(makes, c.makes)
+	}
+	b.granted(titles, makes)
+
+	return nil
+}
+
+// granted says which roles a call of grantCreators granted the break-glass account (their
+// titles, and what each is for), and nothing when it granted none: at the call's end, or
+// before a refused grant ends it, since what was granted stays.
+func (b *bootstrap) granted(titles, makes []string) {
+	if len(titles) == 0 {
+		return
+	}
+	stay := "it stays"
+	if len(titles) > 1 {
+		stay = "both stay"
+	}
+	fmt.Fprintf(b.out, "Granted the break-glass account (%s) %s at the organization node, for %s; %s after the bootstrap.\n", b.p.BreakGlassAccount, strings.Join(titles, " and "), strings.Join(makes, " and "), stay)
+}
+
+// honored makes the call, the making of what (the folder or the root project) with the
+// role c, and waits out IAM's delay for the role: while Google refuses the call for a
+// permission it says so and tries again, waiting creatorFirstWait, then each time twice
+// as long and never longer than creatorLongestWait, for no longer than creatorApplies in
+// all, whether or not this run granted the role (a run stopped during the wait holds it
+// already). A refusal that outlasts the waits ends the run with what to do; any other
+// answer is the call's at once.
+func (b *bootstrap) honored(ctx context.Context, c creator, what string, call func() error) error {
+	wait, waited := creatorFirstWait, time.Duration(0)
+	for {
+		err := call()
+		if err == nil || status.Code(errors.Cause(err)) != codes.PermissionDenied {
+			return err
+		}
+		if waited >= creatorApplies {
+			return errors.Newf("Google still refuses to make %s (%v) after %d minutes of tries, though %s holds %s at the organization node: IAM's documentation says a policy change typically takes 2 minutes, and potentially 7 minutes or longer. The grant stands: run bedrock org bootstrap again in a few minutes, with that account's credentials, in the same directory, and it goes on from here",
+				what, errors.Cause(err), int(creatorApplies.Minutes()), b.p.BreakGlassAccount, c.title)
+		}
+		wait = min(wait, creatorApplies-waited)
+		fmt.Fprintf(b.out, "Google does not honor %s's %s at the organization node yet (a role granted moments ago takes a few minutes to take effect); trying again in %s.\n", b.p.BreakGlassAccount, c.title, wait)
+		if werr := b.sleep(ctx, wait); werr != nil {
+			return werr
+		}
+		waited += wait
+		wait = min(2*wait, creatorLongestWait)
+	}
 }
 
 // settled runs the call until it is not refused for a permission the creator holds but
