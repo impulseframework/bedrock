@@ -392,21 +392,30 @@ func (b *bootstrap) grantCreators(ctx context.Context, wanted ...creator) error 
 			continue
 		}
 		if err := iam.GrantOrganization(ctx, p.OrganizationID, c.role, account); err != nil {
+			b.granted(titles, makes)
+
 			return err
 		}
 		titles = append(titles, c.title)
 		makes = append(makes, c.makes)
 	}
+	b.granted(titles, makes)
+
+	return nil
+}
+
+// granted says which roles a call of grantCreators granted the break-glass account (their
+// titles, and what each is for), and nothing when it granted none: at the call's end, or
+// before a refused grant ends it, since what was granted stays.
+func (b *bootstrap) granted(titles, makes []string) {
 	if len(titles) == 0 {
-		return nil
+		return
 	}
 	stay := "it stays"
 	if len(titles) > 1 {
 		stay = "both stay"
 	}
-	fmt.Fprintf(b.out, "Granted the break-glass account (%s) %s at the organization node, for %s; %s after the bootstrap.\n", p.BreakGlassAccount, strings.Join(titles, " and "), strings.Join(makes, " and "), stay)
-
-	return nil
+	fmt.Fprintf(b.out, "Granted the break-glass account (%s) %s at the organization node, for %s; %s after the bootstrap.\n", b.p.BreakGlassAccount, strings.Join(titles, " and "), strings.Join(makes, " and "), stay)
 }
 
 // honored makes the call, the making of what (the folder or the root project) with the

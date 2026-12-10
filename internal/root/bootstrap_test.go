@@ -868,8 +868,25 @@ func TestBootstrapGivesUpOnTheGrant(t *testing.T) {
 	}
 }
 
+// refusingGrant is the stand-in's IAM seam but for the grant of one role at the
+// organization node, which it refuses.
+type refusingGrant struct {
+	root.IAM
+	role    string
+	refusal error
+}
+
+func (r refusingGrant) GrantOrganization(ctx context.Context, organizationID, role, member string) error {
+	if role == r.role {
+		return r.refusal
+	}
+
+	return r.IAM.GrantOrganization(ctx, organizationID, role, member)
+}
+
 // TestBootstrapCreatorRefusals: a refusal of the folder that is not for a permission, and
-// a refusal of the grant itself, each end the run at once, with no wait.
+// a refusal of the grant itself, each end the run at once, with no wait; a role granted
+// before a refused grant is said all the same.
 func TestBootstrapCreatorRefusals(t *testing.T) {
 	t.Parallel()
 
@@ -897,6 +914,38 @@ func TestBootstrapCreatorRefusals(t *testing.T) {
 		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: t.TempDir(), Token: []byte("test-token")}, &out)
 		if !errors.Is(err, refusal) {
 			t.Errorf("Bootstrap() error = %v, want %v", err, refusal)
+		}
+		if n := count(fake.Calls, "CreateFolder("); n != 0 {
+			t.Errorf("CreateFolder made %d times after the grant was refused, want none", n)
+		}
+		if strings.Contains(out.String(), "Granted the break-glass account") {
+			t.Errorf("a Granted line for a grant that was refused:\n%s", out.String())
+		}
+	})
+	t.Run("the second grant is refused", func(t *testing.T) {
+		t.Parallel()
+
+		fake, _, clients := bootstrapWorld(t)
+		refusal := status.Error(codes.PermissionDenied, "Policy update access denied.")
+		open := clients.IAM
+		clients.IAM = func(ctx context.Context) (root.IAM, error) {
+			iam, err := open(ctx)
+			if err != nil {
+				return nil, err
+			}
+
+			return refusingGrant{IAM: iam, role: projectCreatorRole, refusal: refusal}, nil
+		}
+		var out bytes.Buffer
+		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: t.TempDir(), Token: []byte("test-token")}, &out)
+		if !errors.Is(err, refusal) {
+			t.Errorf("Bootstrap() error = %v, want %v", err, refusal)
+		}
+		if n := strings.Count(out.String(), folderGranted); n != 1 {
+			t.Errorf("output holds %q %d times, want once:\n%s", folderGranted, n, out.String())
+		}
+		if held := heldAt(fake.Policies[node], breakGlass); !slices.Equal(held, []string{folderCreatorRole}) {
+			t.Errorf("the account holds %v at the organization node, want Folder Creator alone", held)
 		}
 		if n := count(fake.Calls, "CreateFolder("); n != 0 {
 			t.Errorf("CreateFolder made %d times after the grant was refused, want none", n)
