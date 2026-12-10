@@ -115,7 +115,7 @@ func noPolicies(context.Context) (org.PolicyReader, error) {
 }
 
 // noKeys refuses to open an API key lister, as a run without Google credentials.
-func noKeys(context.Context) (org.KeyLister, error) {
+func noKeys(context.Context, string) (org.KeyLister, error) {
 	return nil, errors.New("no Google credentials in this test")
 }
 
@@ -326,13 +326,19 @@ func TestOrgCheckLeftovers(t *testing.T) {
 	}
 }
 
-// fakeKeyLister answers every project's API keys from one map; a project it lacks has
-// none.
+// fakeKeyLister answers the API keys of the one project it was opened for from one map;
+// a project the map lacks has none, and a list of any other project is refused, as one
+// lister shared between projects would be.
 type fakeKeyLister struct {
+	project   string
 	byProject map[string][]org.APIKey
 }
 
 func (f *fakeKeyLister) ProjectKeys(_ context.Context, project string) ([]org.APIKey, error) {
+	if project != f.project {
+		return nil, errors.Newf("the lister opened for %s was asked for the keys of %s", f.project, project)
+	}
+
 	return f.byProject[project], nil
 }
 
@@ -344,7 +350,8 @@ func (*fakeKeyLister) Close() error {
 // carries no API restriction, with the project and what to do (Firebase's browser key is
 // bedrock org apply's to restrict; any other key is a person's), names none when every
 // key is restricted or there are none, and says what it does when it has no credentials;
-// none of it fails the check.
+// none of it fails the check. It opens a lister for each environment project the
+// placement records, with that project, and lists that project's keys through it alone.
 func TestOrgCheckAPIKeys(t *testing.T) {
 	t.Parallel()
 
@@ -353,8 +360,8 @@ func TestOrgCheckAPIKeys(t *testing.T) {
 		prd = "imp-prd-gbl-core-5e6f"
 	)
 	lister := func(byProject map[string][]org.APIKey) org.KeyListerFunc {
-		return func(context.Context) (org.KeyLister, error) {
-			return &fakeKeyLister{byProject: byProject}, nil
+		return func(_ context.Context, project string) (org.KeyLister, error) {
+			return &fakeKeyLister{project: project, byProject: byProject}, nil
 		}
 	}
 	tests := []struct {
@@ -362,6 +369,8 @@ func TestOrgCheckAPIKeys(t *testing.T) {
 		keys    org.KeyListerFunc
 		wantOut []string
 		absent  []string
+		// firstOnly is set where the first open fails: no later project is opened.
+		firstOnly bool
 	}{
 		{
 			name: "the browser key restricted to the sign-in APIs",
@@ -401,6 +410,7 @@ func TestOrgCheckAPIKeys(t *testing.T) {
 				"API keys not checked (no Google credentials in this test): org check lists each API key in an environment project that carries no API restriction, when it runs with Google credentials that list the projects' API keys (gcloud auth application-default login).",
 				"owned file(s) match the placement",
 			},
+			firstOnly: true,
 		},
 	}
 	for _, tt := range tests {
@@ -411,11 +421,28 @@ func TestOrgCheckAPIKeys(t *testing.T) {
 			if code, out := runOrg(t, "org", "new", dir); code != 0 {
 				t.Fatalf("org new: %d %s", code, out)
 			}
+			p, err := org.ReadPlacement(filepath.Join(dir, "placement.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []string{p.Projects["tst"], p.Projects["stg"], p.Projects["prd"]}
+			if tt.firstOnly {
+				want = want[:1]
+			}
+			var opened []string
+			keys := func(ctx context.Context, project string) (org.KeyLister, error) {
+				opened = append(opened, project)
+
+				return tt.keys(ctx, project)
+			}
 			d := orgDeps(dir)
-			d.org = &orgClients{policies: noPolicies, keys: tt.keys, permissions: noPermissions}
+			d.org = &orgClients{policies: noPolicies, keys: keys, permissions: noPermissions}
 			out, err := execute(d, "", "org", "check", "--dir", dir)
 			if err != nil {
 				t.Fatalf("Execute() error = %v; output:\n%s", err, out)
+			}
+			if !slices.Equal(opened, want) {
+				t.Errorf("org check opened API key listers for %v, want one for each environment project, in order: %v", opened, want)
 			}
 			for _, want := range tt.wantOut {
 				if !strings.Contains(out, want) {

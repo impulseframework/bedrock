@@ -3162,7 +3162,12 @@ list of APIs that accept the key; a key with none is accepted by every API in th
 that takes an API key), with the same credentials and on the same terms: Firebase's browser
 key, which initializing Identity Platform creates in each environment project, when
 Firebase has made it again since `bedrock org apply` restricted it, or any other key
-(`2-env/README.md`, "Identity Platform").
+(`2-env/README.md`, "Identity Platform"). It opens the API Keys client once for each
+environment project, with that project as the client's quota project, so each list is
+billed to the project it reads, whatever quota project the credentials file or
+`GOOGLE_CLOUD_QUOTA_PROJECT` names. The triggers' runners hold Service Usage Consumer on
+each environment project for it (`1-org/runners.tf`); where Google refuses a list, the
+report says the keys were not checked, with Google's answer.
 
 The two Cloud Build triggers 0-bootstrap renders in the boot project plan and apply the
 layers. Their steps live in the trigger, which a pull request cannot change: the first
