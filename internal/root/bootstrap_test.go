@@ -852,7 +852,7 @@ func TestBootstrapGivesUpOnTheGrant(t *testing.T) {
 	fake.Unhonored = 100
 	var out bytes.Buffer
 	_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: t.TempDir(), Token: []byte("test-token")}, &out)
-	want := "Google still refuses to make the folder imr (rpc error: code = PermissionDenied desc = Permission 'resourcemanager.folders.create' denied on resource 'organizations/123456789012' (or it may not exist).) after 7 minutes of tries, though bedrock@imp.example holds Folder Creator at the organization node: IAM's documentation says a policy change typically takes 2 minutes, and potentially 7 minutes or longer. The grant stands: run bedrock org bootstrap again in a few minutes, in the same directory, and it goes on from here"
+	want := "Google still refuses to make the folder imr (rpc error: code = PermissionDenied desc = Permission 'resourcemanager.folders.create' denied on resource 'organizations/123456789012' (or it may not exist).) after 7 minutes of tries, though bedrock@imp.example holds Folder Creator at the organization node: IAM's documentation says a policy change typically takes 2 minutes, and potentially 7 minutes or longer. The grant stands: run bedrock org bootstrap again in a few minutes, with that account's credentials, in the same directory, and it goes on from here"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("Bootstrap() error = %v, want %q\n%s", err, want, out.String())
 	}

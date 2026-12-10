@@ -159,7 +159,7 @@ func TestOrgBootstrap(t *testing.T) {
 		dir + " holds the files pushed; clone the repository to go on from it: git clone https://github.com/imp-example/imr-root-infrastructure.git",
 		"The break-glass account keeps Folder Admin on the folder imr, its key for a recovery by hand,\nand on the root project BigQuery Admin, for the export, and Service Usage Consumer",
 		"Granted the break-glass account (bedrock@imp.example) Folder Creator and Project Creator at the organization node, for the organization's folder and the root project; both stay after the bootstrap.",
-		"quota its checks at a terminal bill to the project. At the organization node it holds\nOrganization Administrator, granted by hand, with the Folder Creator and Project Creator the\nbootstrap grants it there when it makes the folder and the root project; on the billing\naccount, Billing Account Administrator, granted by hand. Nothing of bedrock's takes these off\n(README.md, \"Several organizations\"). Nothing else is done by hand.",
+		"quota its checks at a terminal bill to the project. At the organization node it holds\nOrganization Administrator, granted by hand; the Folder Creator and Project Creator a\nbootstrap grants it there, to make the folder and the root project, stay until a person takes\nthem off. On the billing account it holds Billing Account Administrator, granted by hand.\nNothing of bedrock's takes any of these off (README.md, \"Several organizations\"). Nothing else\nis done by hand, apart from the organization's Essential Contact where a notice above says it\nhas none (README.md, \"Bootstrapped by one command\", step 2).",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("printed:\n%s\nwant it to contain %q", out, want)

@@ -433,7 +433,7 @@ func (b *bootstrap) honored(ctx context.Context, c creator, what string, call fu
 			return err
 		}
 		if waited >= creatorApplies {
-			return errors.Newf("Google still refuses to make %s (%v) after %d minutes of tries, though %s holds %s at the organization node: IAM's documentation says a policy change typically takes 2 minutes, and potentially 7 minutes or longer. The grant stands: run bedrock org bootstrap again in a few minutes, in the same directory, and it goes on from here",
+			return errors.Newf("Google still refuses to make %s (%v) after %d minutes of tries, though %s holds %s at the organization node: IAM's documentation says a policy change typically takes 2 minutes, and potentially 7 minutes or longer. The grant stands: run bedrock org bootstrap again in a few minutes, with that account's credentials, in the same directory, and it goes on from here",
 				what, errors.Cause(err), int(creatorApplies.Minutes()), b.p.BreakGlassAccount, c.title)
 		}
 		wait = min(wait, creatorApplies-waited)

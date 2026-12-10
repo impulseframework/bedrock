@@ -62,13 +62,13 @@ repository it makes). It looks before each step and makes what is missing, so a 
 stopped finishes on the next run with the same directory.
 
 What it needs: the break-glass account holding Organization Administrator at the organization
-node, and no other role there, and Billing Account Administrator on the billing account (org
-preflight checks them first; README.md, "Bootstrapped by one command"); the GitHub
-organization, with the GitHub Bot Account an owner of it and Google's Cloud Build GitHub App
-installed on it for all repositories; and the Bot Account's token, a classic personal access
-token with the repo, read:user and read:org scopes, in GITHUB_TOKEN or typed at the prompt
-(it goes into Secret Manager, where every Cloud Build connection authorizes with it, and
-nowhere else).
+node, the one role it is granted there by hand, and Billing Account Administrator on the
+billing account (org preflight checks them first; README.md, "Bootstrapped by one command");
+the GitHub organization, with the GitHub Bot Account an owner of it and Google's Cloud Build
+GitHub App installed on it for all repositories; and the Bot Account's token, a classic
+personal access token with the repo, read:user and read:org scopes, in GITHUB_TOKEN or typed
+at the prompt (it goes into Secret Manager, where every Cloud Build connection authorizes with
+it, and nowhere else).
 
 What it makes, in order: the break-glass account's own Folder Creator and Project Creator at
 the organization node, where it lacks one and the folder or the root project is still to make
@@ -635,9 +635,11 @@ Next, each where it happens:
 The break-glass account keeps Folder Admin on the folder %s, its key for a recovery by hand,
 and on the root project BigQuery Admin, for the export, and Service Usage Consumer, for the
 quota its checks at a terminal bill to the project. At the organization node it holds
-Organization Administrator, granted by hand, with the Folder Creator and Project Creator the
-bootstrap grants it there when it makes the folder and the root project; on the billing
-account, Billing Account Administrator, granted by hand. Nothing of bedrock's takes these off
-(README.md, "Several organizations"). Nothing else is done by hand.
+Organization Administrator, granted by hand; the Folder Creator and Project Creator a
+bootstrap grants it there, to make the folder and the root project, stay until a person takes
+them off. On the billing account it holds Billing Account Administrator, granted by hand.
+Nothing of bedrock's takes any of these off (README.md, "Several organizations"). Nothing else
+is done by hand, apart from the organization's Essential Contact where a notice above says it
+has none (README.md, "Bootstrapped by one command", step 2).
 `, where, org.ExportDataset, p.RootProject(), p.Prefix)
 }

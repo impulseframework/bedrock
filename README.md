@@ -2983,12 +2983,12 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
 
 1. In the Google Cloud console, as a super administrator of the Workspace: the
    break-glass account, a Google account with no person behind it, holding Organization
-   Administrator on the organization, and no other role there, and Billing Account
-   Administrator on the billing account (granted by a billing administrator of the
-   Google Cloud organization the account belongs to, when that is another one). The
-   bootstrap grants the account the Folder Creator and Project Creator it needs itself,
-   so the Project Creator Google gives a new organization's whole domain may be taken
-   off before it.
+   Administrator on the organization, the one role it is granted there by hand, and
+   Billing Account Administrator on the billing account (granted by a billing
+   administrator of the Google Cloud organization the account belongs to, when that is
+   another one). The bootstrap grants the account the Folder Creator and Project Creator
+   it needs itself, so the Project Creator Google gives a new organization's whole domain
+   may be taken off before it.
 2. In the Google Cloud console, as an Organization Administrator, with the organization
    selected (IAM & Admin, Essential Contacts), or with `gcloud essential-contacts`: the
    organization's Essential Contact, an address somebody reads, which Google sends its
