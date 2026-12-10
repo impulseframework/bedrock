@@ -202,8 +202,16 @@ func TestOrgBootstrap(t *testing.T) {
 		}
 	}
 	_, err = execute(d, "", "org", "bootstrap", dir, "--prefix", "imr", "--monthly-budget", "1500", "--no-browser")
-	if want := "already records the imr root organization, and names everything: run again without --prefix"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "already records the imr root organization, and names everything: run again without --monthly-budget, --prefix, or start in an empty directory"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("org bootstrap with a naming flag = %v, want %q", err, want)
+	}
+	// Each of these names what the file records too, and counts when it was given,
+	// whatever the value: --region us-central1 is the default, named.
+	for _, flag := range [][]string{{"--region", "us-central1"}, {"--monthly-budget", "2000"}, {"--default-branch", "main"}, {"--approving-reviews", "2"}} {
+		_, err = execute(d, "", "org", "bootstrap", dir, flag[0], flag[1], "--no-browser")
+		if want := "already records the imr root organization, and names everything: run again without " + flag[0] + ", or start in an empty directory"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("org bootstrap with %s %s = %v, want %q", flag[0], flag[1], err, want)
+		}
 	}
 }
 

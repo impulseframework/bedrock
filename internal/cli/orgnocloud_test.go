@@ -123,6 +123,7 @@ func TestOrgBootstrapNoCloud(t *testing.T) {
 		{name: "a domain", args: []string{filepath.Join(t.TempDir(), "x"), "--no-cloud", "--prefix", "imf", "--github-organization", "imp-example", "--domain", "imp.example"}, wantErr: "--domain names something of Google's, and --no-cloud makes a root organization that has none"},
 		{name: "a library without --no-cloud", args: []string{filepath.Join(t.TempDir(), "x"), "--prefix", "imf", "--github-organization", "imp-example", "--library", "notes"}, wantErr: "--library and --public-library go with --no-cloud"},
 		{name: "a naming flag over the directory's placement", args: []string{dir, "--no-cloud", "--library", "more"}, wantErr: "already records the imf root organization, and names everything: run again without --library"},
+		{name: "the default branch over the directory's placement", args: []string{dir, "--no-cloud", "--default-branch", "main"}, wantErr: "already records the imf root organization, and names everything: run again without --default-branch"},
 		{name: "no key of the recorded app", args: []string{dir, "--no-cloud", "--no-browser"}, wantErr: "--infrastructure-app 5000 --infrastructure-key <the downloaded file>"},
 	}
 	// One after another, not as parallel subtests: the runs share the directory.

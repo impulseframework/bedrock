@@ -260,7 +260,7 @@ func (d deps) noCloudDraft(ctx context.Context, cmd *cobra.Command, dir string, 
 	}
 	path := filepath.Join(dir, orgPlacementFile)
 	if _, err := os.Stat(path); err == nil {
-		return resumedDraft(path, f, out)
+		return resumedDraft(path, f, cmd.Flags().Changed, out)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, errors.Wrapf(err, "os.Stat(): %s", path)
 	}
@@ -351,7 +351,7 @@ Apps and their keys", says how one is rotated.
 func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string, f *bootstrapFlags, out io.Writer) (*org.Placement, error) {
 	path := filepath.Join(dir, orgPlacementFile)
 	if _, err := os.Stat(path); err == nil {
-		p, err := resumedDraft(path, f, out)
+		p, err := resumedDraft(path, f, cmd.Flags().Changed, out)
 		if err != nil {
 			return nil, err
 		}
@@ -455,8 +455,10 @@ func (d deps) breakGlassCredentials(ctx context.Context, p *org.Placement, path 
 
 // resumedDraft is the placement the directory already holds, written by a run that
 // stopped or by hand: it names everything, and a flag that names something is refused,
-// since the record decides.
-func resumedDraft(path string, f *bootstrapFlags, out io.Writer) (*org.Placement, error) {
+// since the record decides. --region, --monthly-budget, --default-branch and
+// --approving-reviews count when they were given, whatever the value, so one given at its
+// default is refused too.
+func resumedDraft(path string, f *bootstrapFlags, given func(name string) bool, out io.Writer) (*org.Placement, error) {
 	p, err := org.ReadPlacementUnchecked(path)
 	if err != nil {
 		return nil, err
@@ -469,11 +471,13 @@ func resumedDraft(path string, f *bootstrapFlags, out io.Writer) (*org.Placement
 		"prefix": f.prefix != "", "organization": f.organization != "", "billing-account": f.billingAccount != "", "github-organization": f.githubOrganization != "",
 		domainFlag: len(f.domains) > 0, "key-operator": len(f.keyOperators) > 0, "label": len(f.labels) > 0, "app-prefix": f.appPrefix != "", "region-code": f.regionCode != "",
 		"library": len(f.libraries) > 0, "public-library": len(f.publicLibraries) > 0,
+		"region": given("region"), "monthly-budget": given("monthly-budget"), "default-branch": given("default-branch"), "approving-reviews": given("approving-reviews"),
 	} {
 		if set {
 			named = append(named, "--"+flag)
 		}
 	}
+	sort.Strings(named)
 	if len(named) > 0 {
 		return nil, errors.Newf("%s already records the %s root organization, and names everything: run again without %s, or start in an empty directory; to change what it records, edit the file", path, p.Prefix, strings.Join(named, ", "))
 	}
