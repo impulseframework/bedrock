@@ -2645,7 +2645,7 @@ fails on it.
 bedrock org bootstrap ../imr-root-infrastructure --prefix imr --github-organization impulseframework   # the root organization, the one thing made by hand: one command, as the break-glass account
 bedrock org bootstrap ../imf-root-infrastructure --no-cloud --prefix imf --github-organization impulseframework --public-library impulse   # a root organization without a cloud: libraries alone, kept on GitHub
 bedrock org new ../infrastructure --placement placement.json   # a hosting organization's foundation rendered from its placement (bedrock org create writes one)
-bedrock org preflight                                           # the break-glass account's two roles, which the bootstrap checks itself
+bedrock org preflight                                           # the break-glass account's two roles, which the bootstrap checks itself, and whether the organization has an Essential Contact
 bedrock org render                                              # after a placement change
 bedrock org check                                               # the committed layers against the placement
 bedrock org register quill ../quill                             # an application joins the foundation; its first placement.json is written into its checkout
@@ -2737,7 +2737,11 @@ its version pinned; the Cloud Build installation found through the infrastructur
 the repository `<prefix>-root-infrastructure`, private in the GitHub organization, with
 the placement and the rendered README as its first commit; then everything the apply keeps
 true, through the same engine the apply trigger runs; last what Google gave it as the
-creator, Owner on the root project and Folder Editor on the folder, off; and the check. No key and no token touches the computer's disk. The IAM grants
+creator, Owner on the root project and Folder Editor on the folder, off; and the check.
+It also reads the organization's Essential Contacts, after its preflight when
+`placement.json` records the root project and at its end on a first run, and prints a
+notice when there is none (step 2 of the setup list below); the notice stops nothing. No
+key and no token touches the computer's disk. The IAM grants
 above the folder are the bootstrap's own, never a hand step: Folder Creator and Project
 Creator at the organization node for the break-glass account, which stay; Folder Creator
 at the organization node and Billing Account Administrator on the billing account for the
@@ -2996,6 +3000,8 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    on the organization, the policy deleted there, the contact added, the policy set
    again, and the role taken off. A contact already in place is not affected when the
    policy comes back. bedrock writes no contact and no policy on the organization.
+   `bedrock org preflight` and the bootstrap print a notice while the organization has
+   none; nothing waits on it.
 3. On GitHub, as an owner of the organization: the organization itself, its Bot Account
    with a classic personal access token (`repo`, `read:user`, `read:org`), and Google's
    Cloud Build GitHub App installed on the organization for all repositories as the Bot
@@ -3089,7 +3095,13 @@ root project's link and the creating identity's administration of the account, w
 each hosting organization's identities get their billing grants. Everything else happens
 under the folder, where the bootstrap is the creator. It prints one line per role, `holds`
 or `missing` with the permissions tested, and exits 1 when a role is missing, saying who
-grants it where, or when it could not check (no credentials, or an API that refused). A
+grants it where, or when it could not check (no credentials, or an API that refused).
+When both roles are held it also reads the organization's Essential Contacts, the read
+billed to the root project `placement.json` records: with none it prints a notice that
+names the step where one is added (the rendered README, "Bootstrapped by one command",
+step 2; step 2 of the list above) and exits 0 all the same, and with some it says how
+many. A read it could not make is said in one line and fails nothing; with no root
+project recorded yet there is no read, and the bootstrap makes it at its end. A
 hosting organization has no preflight: its root organization creates it.
 
 `org secrets check` runs in the root organization's repository, which holds the GitHub

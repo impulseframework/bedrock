@@ -101,7 +101,7 @@ func editPlacement(t *testing.T, dir string, edit func(p *org.Placement)) {
 // API key reports run without credentials, and the running bedrock is a commit installed
 // with go install, which an application's first placement can pin.
 func orgDeps(dir string) deps {
-	return deps{domains: noCloudDomains, secrets: noSecretManager, projects: noProjects, org: &orgClients{policies: noPolicies, keys: noKeys, registrations: noRegistrations, permissions: noPermissions}, cwd: dir, interactive: never, version: installedHead}
+	return deps{domains: noCloudDomains, secrets: noSecretManager, projects: noProjects, org: &orgClients{policies: noPolicies, keys: noKeys, registrations: noRegistrations, permissions: noPermissions, contacts: noContacts}, cwd: dir, interactive: never, version: installedHead}
 }
 
 // installedHead is the running bedrock as go install builds the head commit.
@@ -127,6 +127,12 @@ func noRegistrations(context.Context, string) (domain.RegistrationReader, error)
 
 // noPermissions refuses to open a permission tester, as a run without Google credentials.
 func noPermissions(context.Context) (org.PermissionTester, error) {
+	return nil, errors.New("no Google credentials in this test")
+}
+
+// noContacts refuses to open an Essential Contacts reader, as a run without Google
+// credentials.
+func noContacts(context.Context) (org.ContactReader, error) {
 	return nil, errors.New("no Google credentials in this test")
 }
 
@@ -611,30 +617,76 @@ func (grantedTester) Close() error {
 	return nil
 }
 
+// countedContacts answers how many Essential Contacts the organization has, and records
+// each read with the project it is billed to.
+type countedContacts struct {
+	contacts int
+	calls    *[]string
+}
+
+func (c countedContacts) OrganizationContacts(_ context.Context, organizationID, billedTo string) (int, error) {
+	*c.calls = append(*c.calls, "read "+organizationID+" billed to "+billedTo)
+
+	return c.contacts, nil
+}
+
+func (countedContacts) Close() error {
+	return nil
+}
+
 // TestOrgPreflight: org preflight reads the organization and the billing account from
 // the placement at the repository root, prints one line per role and exits 1 when a role
-// is missing or the permissions could not be checked.
+// is missing or the permissions could not be checked. When every role is held it reads
+// the organization's Essential Contacts, billed to the root project, and prints a notice
+// when there is none, a count when there are some, and why when the read was not made,
+// exiting 0 all the same; when a role is missing or the check did not run it reads
+// nothing.
 func TestOrgPreflight(t *testing.T) {
 	t.Parallel()
 
+	held := func(context.Context) (org.PermissionTester, error) {
+		return grantedTester{}, nil
+	}
+	const read = "read 123456789012 billed to imr-root-gbl-core-c3d4"
 	tests := []struct {
 		name        string
 		permissions org.PermissionTesterFunc
-		wantCode    int
-		wantOut     []string
-		wantAbsent  []string
+		// contacts is how many Essential Contacts the organization has; unreadable makes
+		// the reader refuse to open instead.
+		contacts   int
+		unreadable bool
+		wantCode   int
+		wantOut    []string
+		wantAbsent []string
+		// wantCalls are the opens of the contact reader and its reads.
+		wantCalls []string
 	}{
 		{
-			name: "every role held",
-			permissions: func(context.Context) (org.PermissionTester, error) {
-				return grantedTester{}, nil
-			},
+			name:        "every role held",
+			permissions: held,
 			wantOut: []string{
 				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: holds resourcemanager.organizations.getIamPolicy, resourcemanager.organizations.setIamPolicy",
 				"Billing Account Administrator (roles/billing.admin), on billing account 012345-6789AB-CDEF01: holds billing.accounts.getIamPolicy, billing.accounts.setIamPolicy, billing.budgets.create, billing.budgets.list, billing.resourceAssociations.create",
 				"These credentials hold every permission bedrock org bootstrap needs",
+				"\nNotice: the organization 123456789012 has no Essential Contact, the address Google sends its notices about the organization to (security, billing, legal, suspension). An Organization Administrator adds one: README.md, \"Bootstrapped by one command\", step 2. Nothing waits on it.\n",
 			},
 			wantAbsent: []string{"Folder Creator ("},
+			wantCalls:  []string{"open", read},
+		},
+		{
+			name:        "every role held and two contacts",
+			permissions: held,
+			contacts:    2,
+			wantOut:     []string{"\nThe organization 123456789012 has 2 Essential Contacts, where Google sends its notices about the organization.\n"},
+			wantAbsent:  []string{"Notice:"},
+			wantCalls:   []string{"open", read},
+		},
+		{
+			name:        "every role held and the contacts not read",
+			permissions: held,
+			unreadable:  true,
+			wantOut:     []string{"\nThe organization's Essential Contacts were not read (no Google credentials in this test): the read is billed to the root project imr-root-gbl-core-c3d4, where the apply enables the Essential Contacts API."},
+			wantAbsent:  []string{"Notice:"},
 		},
 		{
 			name: "a role missing exits 1",
@@ -646,12 +698,14 @@ func TestOrgPreflight(t *testing.T) {
 				"Organization Administrator (roles/resourcemanager.organizationAdmin), on organization 123456789012: missing resourcemanager.organizations.setIamPolicy",
 				"1 of 2 role(s) missing",
 			},
+			wantAbsent: []string{"Essential Contact"},
 		},
 		{
 			name:        "no credentials exits 1 and says so",
 			permissions: noPermissions,
 			wantCode:    1,
 			wantOut:     []string{"Permissions not checked (no Google credentials in this test): the preflight asks Google"},
+			wantAbsent:  []string{"Essential Contact"},
 		},
 	}
 	for _, tt := range tests {
@@ -660,7 +714,16 @@ func TestOrgPreflight(t *testing.T) {
 
 			dir := rootRepo(t)
 			d := orgDeps(dir)
-			d.org = &orgClients{policies: noPolicies, keys: noKeys, permissions: tt.permissions}
+			var calls []string
+			contacts := func(context.Context) (org.ContactReader, error) {
+				calls = append(calls, "open")
+
+				return countedContacts{contacts: tt.contacts, calls: &calls}, nil
+			}
+			if tt.unreadable {
+				contacts = noContacts
+			}
+			d.org = &orgClients{policies: noPolicies, keys: noKeys, permissions: tt.permissions, contacts: contacts}
 			out, err := execute(d, "", "org", "preflight", "--dir", dir)
 			code := 0
 			if err != nil {
@@ -682,6 +745,9 @@ func TestOrgPreflight(t *testing.T) {
 				if strings.Contains(out, absent) {
 					t.Errorf("output shows %q:\n%s", absent, out)
 				}
+			}
+			if !slices.Equal(calls, tt.wantCalls) {
+				t.Errorf("the contact reader: %q, want %q", calls, tt.wantCalls)
 			}
 		})
 	}
