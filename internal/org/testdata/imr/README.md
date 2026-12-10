@@ -233,15 +233,18 @@ Before it, by hand, where it happens:
 
 The bootstrap looks before each step and makes what is missing, so a run that
 stopped finishes on the next run in the same directory, whose `placement.json`
-then names everything. In order: the break-glass account's own Folder Creator
-and Project Creator at the organization node, which the bootstrap grants it
-when it has the folder or the root project to make and the account lacks one,
-and which stay; the organization's folder `imr` at the organization
-node (the break-glass account's Folder Admin on it, its key for a recovery by
-hand) and the root project under it, each tried again for up to seven minutes
-while Google does not yet honor a role granted moments ago, the project linked
-to the billing account with its APIs enabled, and the state bucket; the token's
-secret, its version pinned (`githubTokenVersion`); the three GitHub Apps,
+then names everything. Run again, it first reads whose the credentials are, and
+stops with nothing made or granted when they are not
+`seed@imp.example`'s, naming both accounts. In order: the break-glass
+account's own Folder Creator and Project Creator at the organization node,
+which the bootstrap grants it when it has the folder or the root project to
+make and the account lacks one, and which stay; the organization's folder
+`imr` at the organization node (the break-glass account's Folder Admin
+on it, its key for a recovery by hand) and the root project under it, each
+tried again for up to seven minutes while Google does not yet honor a role
+granted moments ago, the project linked to the billing account with its APIs
+enabled, and the state bucket; the token's secret, its version pinned
+(`githubTokenVersion`); the three GitHub Apps,
 infrastructure, deployer
 and release, made in the browser from the
 manifests bedrock declares (a page the command serves: Create, then Install for

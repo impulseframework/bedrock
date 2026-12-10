@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-playground/errors/v5"
+
 	"github.com/impulseframework/bedrock/internal/deploy"
 	"github.com/impulseframework/bedrock/internal/github"
 	"github.com/impulseframework/bedrock/internal/github/githubtest"
@@ -26,8 +28,11 @@ import (
 // fakeDiscovery is what the bootstrap's credentials see in tests.
 type fakeDiscovery struct {
 	account string
-	orgs    []rootorg.Organization
-	billing []rootorg.BillingAccount
+	// accountErr is what Account answers in place of the account: Google not saying
+	// whose the credentials are.
+	accountErr error
+	orgs       []rootorg.Organization
+	billing    []rootorg.BillingAccount
 }
 
 func (f *fakeDiscovery) open(context.Context) (rootorg.Discovery, error) {
@@ -35,6 +40,10 @@ func (f *fakeDiscovery) open(context.Context) (rootorg.Discovery, error) {
 }
 
 func (f *fakeDiscovery) Account(context.Context) (string, error) {
+	if f.accountErr != nil {
+		return "", f.accountErr
+	}
+
 	return f.account, nil
 }
 
@@ -287,6 +296,117 @@ func TestOrgBootstrapRefusals(t *testing.T) {
 			}
 			if len(fake.Projects) > 0 || len(fake.Folders) > 0 {
 				t.Errorf("something was made: %v %v", fake.Projects, fake.Folders)
+			}
+		})
+	}
+}
+
+// anotherAccountRefusal is the refusal of a run whose credentials are alice@imp.example's in
+// a directory whose placement.json names bedrock@imp.example as the break-glass account.
+func anotherAccountRefusal(dir string) string {
+	return "these credentials are alice@imp.example's, but " + filepath.Join(dir, "placement.json") + " names bedrock@imp.example as the break-glass account (breakGlassAccount), and the bootstrap runs as that account alone. This run made and granted nothing: sign in as bedrock@imp.example (gcloud auth application-default login) and run bedrock org bootstrap again in the same directory"
+}
+
+// TestOrgBootstrapRunAgainAsAnotherAccount: after a whole first run as the break-glass
+// account, a run again in the same directory with another account's credentials stops
+// before the token and the permission test, naming both accounts, and asks nothing of
+// Google Cloud.
+func TestOrgBootstrapRunAgainAsAnotherAccount(t *testing.T) {
+	// No t.Parallel(): the Bot Account's token is read from the process environment.
+	t.Setenv(github.TokenEnv, "test-token")
+	d, fake, _, brought := bootstrapWorld(t)
+	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
+	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--no-browser"}, brought...)
+	if out, err := execute(d, "", args...); err != nil {
+		t.Fatalf("org bootstrap = %v; printed:\n%s", err, out)
+	}
+	d.org.root.Discovery = (&fakeDiscovery{
+		account: "alice@imp.example",
+		orgs:    []rootorg.Organization{{ID: "123456789012", Domain: "imp.example", DirectoryCustomerID: "C0a1b2c3d"}},
+		billing: []rootorg.BillingAccount{{ID: "012345-6789AB-CDEF01", DisplayName: "Imp Billing", Open: true}},
+	}).open
+	calls := len(fake.Calls)
+
+	out, err := execute(d, "", "org", "bootstrap", dir, "--no-browser")
+	if want := anotherAccountRefusal(dir); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("org bootstrap again as another account = %v, want %q; printed:\n%s", err, want, out)
+	}
+	if len(fake.Calls) > calls {
+		t.Errorf("the run again as another account asked Google Cloud %v", fake.Calls[calls:])
+	}
+	for _, unwanted := range []string{"The token is", "These credentials hold every permission"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("the run again as another account printed:\n%s\nwant it not to contain %q", out, unwanted)
+		}
+	}
+}
+
+// writtenPlacement is a directory holding the placement.json of a root organization whose
+// break-glass account is bedrock@imp.example, as a run that stopped or a person leaves it,
+// with nothing made on Google Cloud.
+func writtenPlacement(t *testing.T) string {
+	t.Helper()
+
+	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	p := &org.Placement{
+		Kind: org.RootKind, Prefix: "imr", OrganizationDomain: "imp.example", OrganizationID: "123456789012", DirectoryCustomerID: "C0a1b2c3d",
+		BillingAccount: "012345-6789AB-CDEF01", MonthlyBudget: 1500, BreakGlassAccount: "bedrock@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
+		SourceRepo: "imr-root-infrastructure", Regions: []org.Region{{Name: "us-central1", Code: "uc1"}},
+		Domains: map[string]org.Domain{"clientbay.example": {}}, KeyOperators: []string{"group:key-operators@imp.example"},
+		BedrockVersion: "v0.5.0", BedrockSHA256: strings.Repeat("ab", 32), Labels: map[string]string{"bedrock-lab": "true"},
+	}
+	if err := p.Write(filepath.Join(dir, "placement.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	return dir
+}
+
+// TestOrgBootstrapPlacementOfAnotherAccount: in a directory whose placement.json names
+// another break-glass account than the credentials are, nothing standing yet, the run stops
+// before the token is read and before anything is granted or made; when Google does not say
+// whose the credentials are, the run ends with that.
+func TestOrgBootstrapPlacementOfAnotherAccount(t *testing.T) {
+	tests := []struct {
+		name      string
+		token     string
+		discovery *fakeDiscovery
+		wantErr   func(dir string) string
+	}{
+		{name: "another account", token: "test-token", discovery: &fakeDiscovery{account: "alice@imp.example"}, wantErr: anotherAccountRefusal},
+		{name: "another account and no token", discovery: &fakeDiscovery{account: "alice@imp.example"}, wantErr: anotherAccountRefusal},
+		{
+			name:      "an account Google does not name",
+			token:     "test-token",
+			discovery: &fakeDiscovery{accountErr: errors.New("Google did not say whose credentials these are")},
+			wantErr: func(string) string {
+				return "Google did not say whose credentials these are"
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Not parallel: the Bot Account's token is read from the process environment.
+			t.Setenv(github.TokenEnv, tt.token)
+			d, fake, _, brought := bootstrapWorld(t)
+			d.org.root.Discovery = tt.discovery.open
+			dir := writtenPlacement(t)
+			calls := len(fake.Calls)
+
+			out, err := execute(d, "", append([]string{"org", "bootstrap", dir, "--no-browser"}, brought...)...)
+			if want := tt.wantErr(dir); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("org bootstrap = %v, want %q; printed:\n%s", err, want, out)
+			}
+			if len(fake.Calls) > calls {
+				t.Errorf("the run asked Google Cloud %v", fake.Calls[calls:])
+			}
+			if slices.ContainsFunc(fake.Calls, func(call string) bool {
+				return strings.HasPrefix(call, "GrantOrganization(") || strings.HasPrefix(call, "CreateFolder(")
+			}) || len(fake.Folders) > 0 {
+				t.Errorf("something was granted or made: %v %v", fake.Calls, fake.Folders)
 			}
 		})
 	}

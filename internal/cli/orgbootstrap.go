@@ -100,9 +100,11 @@ the one organization and the one open billing account they see, or --organizatio
 numeric id or its domain) and --billing-account among several; --prefix and
 --github-organization are asked for at the terminal when not given. The directory is where
 the repository is rendered: a new or empty one, or the one of a run that stopped, whose
-placement.json then names everything and no naming flag is taken. The bedrock running pins
-itself in the placement (a release, or a commit installed with go install), since the
-triggers' runs fetch it.
+placement.json then names everything and no naming flag is taken. A run in a directory
+whose placement.json names a break-glass account (breakGlassAccount) first reads whose the
+credentials are, and stops with nothing made or granted when they are another account's,
+naming both. The bedrock running pins itself in the placement (a release, or a commit
+installed with go install), since the triggers' runs fetch it.
 
 With --no-cloud it makes a root organization without a cloud: one that holds libraries alone,
 repositories that deploy nowhere, kept on GitHub by a workflow in its repository, with nothing
@@ -341,11 +343,20 @@ Apps and their keys", says how one is rotated.
 // bootstrapDraft is the placement the bootstrap starts from: the one in the directory,
 // from a run that stopped (which names everything, so no naming flag is taken), or a new
 // one from the flags, the discovery of whose the credentials are and what they see, and
-// the prompts for what neither gives.
+// the prompts for what neither gives. A run in a directory whose placement names a
+// break-glass account goes on only with that account's credentials.
 func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string, f *bootstrapFlags, out io.Writer) (*org.Placement, error) {
 	path := filepath.Join(dir, orgPlacementFile)
 	if _, err := os.Stat(path); err == nil {
-		return resumedDraft(path, f, out)
+		p, err := resumedDraft(path, f, out)
+		if err != nil {
+			return nil, err
+		}
+		if err := d.breakGlassCredentials(ctx, p, path); err != nil {
+			return nil, err
+		}
+
+		return p, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, errors.Wrapf(err, "os.Stat(): %s", path)
 	}
@@ -412,6 +423,31 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 		p.Prefix, organization.Domain, organization.ID, billing, githubOrganization, f.region, code, version, account)
 
 	return p, nil
+}
+
+// breakGlassCredentials holds a run in a directory that holds a placement to the
+// break-glass account the placement names: the bootstrap runs as that account alone, so
+// another account's credentials are refused before the token is read and before anything
+// is made or granted. A placement without a cloud, or one that names no account, has no
+// credentials read here.
+func (d deps) breakGlassCredentials(ctx context.Context, p *org.Placement, path string) error {
+	if !p.HasCloud() || p.BreakGlassAccount == "" {
+		return nil
+	}
+	disc, err := d.rootOrg().Discovery(ctx)
+	if err != nil {
+		return err
+	}
+	defer disc.Close()
+	account, err := disc.Account(ctx)
+	if err != nil {
+		return err
+	}
+	if account != p.BreakGlassAccount {
+		return errors.Newf("these credentials are %s's, but %s names %s as the break-glass account (breakGlassAccount), and the bootstrap runs as that account alone. This run made and granted nothing: sign in as %s (gcloud auth application-default login) and run bedrock org bootstrap again in the same directory", account, path, p.BreakGlassAccount, p.BreakGlassAccount)
+	}
+
+	return nil
 }
 
 // resumedDraft is the placement the directory already holds, written by a run that
