@@ -61,7 +61,8 @@ From it every hosting organization is created by pull request (bedrock org creat
 repository it makes). It looks before each step and makes what is missing, so a run that
 stopped finishes on the next run with the same directory. It writes placement.json into
 the directory before it makes or grants anything, so a run that stopped after that is
-finished by a run without the naming flags, as the same break-glass account.
+finished by a run without the flags that name what the file records, as the same
+break-glass account.
 
 What it needs: the break-glass account holding Organization Administrator at the organization
 node, the one role it is granted there by hand, and Billing Account Administrator on the
@@ -92,7 +93,7 @@ triggers, the GitHub organization's immutable releases, on for every repository,
 repository's settings and ruleset with the infrastructure app as its bypass actor; last what
 Google gave the account as the creator, Owner on the root project and Folder Editor on the
 folder, off, and the check. It reads the organization's Essential Contacts too, after its
-preflight when placement.json records the root project and at its end on a first run, and
+preflight when placement.json records the root project and at its end otherwise, and
 prints a notice when there is none (README.md, "Bootstrapped by one command", step 2); the
 notice stops nothing. No terraform: the root organization is bedrock's own bookkeeping, kept
 true by API on every merge.

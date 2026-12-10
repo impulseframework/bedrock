@@ -113,8 +113,8 @@ type bootstrap struct {
 }
 
 // quotaProject is the project the bootstrap's own calls bill their quota to: the root
-// project, which stands with its APIs on once the placement records its number, on a
-// run again; none on a first run, which has no project yet (the engine's run inside the
+// project, which stands with its APIs on, once the placement records its number; none
+// on a run whose placement does not record it yet (the engine's run inside the
 // bootstrap opens its own seam, billed to the project).
 func (b *bootstrap) quotaProject() string {
 	if b.p.ProjectNumbers[org.RootProjectKey] == "" {
@@ -137,8 +137,8 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		return nil, errors.New("the preflight did not pass; nothing was made")
 	}
 	// The organization's Essential Contacts are read with the call billed to the root
-	// project: here on a run again, whose placement records the project, and at the end
-	// on a first run, once seed has made and recorded it.
+	// project: here on a run whose placement records the project, and at the end on any
+	// other, once seed has recorded it.
 	contactsNow := b.quotaProject() != ""
 	b.contactsNotice(ctx, contactsNow)
 	bot, err := b.botAccount(ctx)
@@ -322,8 +322,8 @@ func (b *bootstrap) seed(ctx context.Context) (string, error) {
 		p.Projects = map[string]string{}
 	}
 	if p.Projects[org.RootProjectKey] == "" {
-		// A run that stopped before the placement was saved left its project under the
-		// folder; the next run takes it up rather than making a second one.
+		// A run that stopped before the placement recorded its project left the project
+		// under the folder; the next run takes it up rather than making a second one.
 		found, err := b.google.FindProject(ctx, folder, p.Prefix+"-"+org.RootProjectKey+"-gbl-core-")
 		if err != nil {
 			return "", err

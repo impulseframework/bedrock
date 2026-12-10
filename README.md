@@ -2717,7 +2717,8 @@ for each domain delegated to it, `--key-operator` for each member who rotates a 
 roles `org preflight` checks first, then looks before each step and makes what is
 missing, so a run that stopped finishes on the next run in the same directory, whose
 `placement.json` records everything made. The file is written before anything is made or
-granted, so a run that stopped after that is finished by a run without the naming flags.
+granted, so a run that stopped after that is finished by a run without the flags that
+name what the file records.
 A run in a directory whose `placement.json` names a break-glass account
 (`breakGlassAccount`) first reads whose the credentials are, and stops with nothing made
 or granted when they are another account's, naming both accounts. In order: the Bot
@@ -2743,7 +2744,7 @@ the placement and the rendered README as its first commit; then everything the a
 true, through the same engine the apply trigger runs; last what Google gave it as the
 creator, Owner on the root project and Folder Editor on the folder, off; and the check.
 It also reads the organization's Essential Contacts, after its preflight when
-`placement.json` records the root project and at its end on a first run, and prints a
+`placement.json` records the root project and at its end otherwise, and prints a
 notice when there is none (step 2 of the setup list below); the notice stops nothing. No
 key and no token touches the computer's disk. The IAM grants
 above the folder are the bootstrap's own, never a hand step: Folder Creator and Project

@@ -981,7 +981,8 @@ func TestBootstrapCreatorRefusals(t *testing.T) {
 // the bootstrap writes placement.json into its directory, so a run that stops after that,
 // here at a refusal of the folder that is not for a permission, leaves the draft with the
 // break-glass account and the Bot Account's login and no project; a run refused at its
-// token leaves no file.
+// first grant, which granted nothing, leaves the file too; a run refused at its token
+// leaves no file.
 func TestBootstrapWritesThePlacementBeforeItMakesAnything(t *testing.T) {
 	t.Parallel()
 
@@ -1001,6 +1002,24 @@ func TestBootstrapWritesThePlacementBeforeItMakesAnything(t *testing.T) {
 		}
 		if p.BreakGlassAccount != "bedrock@imp.example" || p.GithubBotAccount != "imp-bot" || len(p.Projects) > 0 {
 			t.Errorf("the placement the stopped run left: break-glass account %q, Bot Account %q, projects %v; want bedrock@imp.example, imp-bot and none", p.BreakGlassAccount, p.GithubBotAccount, p.Projects)
+		}
+	})
+	t.Run("a run refused at its first grant", func(t *testing.T) {
+		t.Parallel()
+
+		fake, _, clients := bootstrapWorld(t)
+		refusal := status.Error(codes.PermissionDenied, "Policy update access denied.")
+		fake.Refuse["GrantOrganization"] = refusal
+		dir := t.TempDir()
+		if _, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: dir, Token: []byte("test-token")}, &bytes.Buffer{}); !errors.Is(err, refusal) {
+			t.Fatalf("Bootstrap() error = %v, want %v", err, refusal)
+		}
+		p, err := org.ReadPlacementUnchecked(filepath.Join(dir, org.PlacementFile))
+		if err != nil {
+			t.Fatalf("the placement the run refused at its first grant left: %v", err)
+		}
+		if p.BreakGlassAccount != "bedrock@imp.example" {
+			t.Errorf("the placement the run refused at its first grant left names the break-glass account %q, want bedrock@imp.example", p.BreakGlassAccount)
 		}
 	})
 	t.Run("a run refused at its token", func(t *testing.T) {
