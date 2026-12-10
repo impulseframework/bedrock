@@ -125,7 +125,7 @@ func (b *bootstrap) quotaProject() string {
 }
 
 // Bootstrap runs the bootstrap and answers what it left.
-func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out io.Writer) (*BootstrapResult, error) { //nolint:funlen // the bootstrap's steps in their order, each one call and its error; split up, the order would no longer read in one place
+func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out io.Writer) (*BootstrapResult, error) {
 	b := &bootstrap{clients: clients, req: req, p: req.Placement, out: out}
 	if b.p.IsRoot() && !b.p.HasCloud() {
 		return b.withoutCloud(ctx)
@@ -187,19 +187,7 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		return nil, err
 	}
 	cloned := b.clone(ctx, commit, infraToken)
-	fmt.Fprintf(out, "=== making the root organization as placement.json says ===\n")
-	// What the run could not make true and what it did not compare (a zone Cloud DNS
-	// refused, with the applier's token to put where the domain's DNS is served; a
-	// verification that waits) is a person's to see here, as it is on an apply's build,
-	// and so is what a run that stopped had gathered.
-	if _, err := runAndReport(ctx, clients, &Request{Placement: b.p, Dir: req.Dir, Mode: Apply, Commit: commit, GitHubToken: infraToken, Bootstrap: true}, out); err != nil {
-		return nil, err
-	}
-	if err := b.withdraw(ctx, folder); err != nil {
-		return nil, err
-	}
-	fmt.Fprintf(out, "=== checking ===\n")
-	report, err := runAndReport(ctx, clients, &Request{Placement: b.p, Dir: req.Dir, Mode: Check, Commit: commit, GitHubToken: infraToken}, out)
+	report, err := b.applyAndCheck(ctx, folder, commit, infraToken)
 	if err != nil {
 		return nil, err
 	}
@@ -208,6 +196,26 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		b.p.Prefix, b.p.BreakGlassAccount, folder, b.p.Projects[org.RootProjectKey], b.p.GithubOrganization, b.p.SourceRepo, short(commit), bot, b.appIDs())
 
 	return &BootstrapResult{Placement: b.p, Commit: commit, Cloned: cloned, Report: report}, nil
+}
+
+// applyAndCheck makes the root organization as placement.json says, through the engine
+// the apply trigger runs, takes off the break-glass account what Google gave it as the
+// creator, and checks: it answers the check's report.
+func (b *bootstrap) applyAndCheck(ctx context.Context, folder, commit, infraToken string) (*Report, error) {
+	fmt.Fprintf(b.out, "=== making the root organization as placement.json says ===\n")
+	// What the run could not make true and what it did not compare (a zone Cloud DNS
+	// refused, with the applier's token to put where the domain's DNS is served; a
+	// verification that waits) is a person's to see here, as it is on an apply's build,
+	// and so is what a run that stopped had gathered.
+	if _, err := runAndReport(ctx, b.clients, &Request{Placement: b.p, Dir: b.req.Dir, Mode: Apply, Commit: commit, GitHubToken: infraToken, Bootstrap: true}, b.out); err != nil {
+		return nil, err
+	}
+	if err := b.withdraw(ctx, folder); err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(b.out, "=== checking ===\n")
+
+	return runAndReport(ctx, b.clients, &Request{Placement: b.p, Dir: b.req.Dir, Mode: Check, Commit: commit, GitHubToken: infraToken}, b.out)
 }
 
 // contactsNotice reads the organization's Essential Contacts and says what it found
