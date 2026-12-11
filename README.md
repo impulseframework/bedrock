@@ -3621,7 +3621,7 @@ and every step keeps its own timeout (Maintenance windows, above).
 Between an application's registration and its first release its sites have no image of
 their own, and the stack creates every Cloud Run service with the image the placement
 names as `placeholderImage`. A first placement names the framework's welcome image,
-`ghcr.io/impulseframework/welcome`, by the digest of its version v1: one small program,
+`ghcr.io/impulseframework/welcome`, by the digest of its version v2: one small program,
 the `welcome` directory of this repository, which answers every request, at every path,
 with one page saying that the site is set up and that its application has not had a
 release yet. The first deploy takes its place.

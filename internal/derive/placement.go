@@ -332,7 +332,7 @@ const (
 	// that was published as PlaceholderVersion and with nothing a tag could be moved to
 	// afterwards. A placement written before this image keeps the one it names, Cloud
 	// Run's public sample.
-	PlaceholderImage = "ghcr.io/impulseframework/welcome@sha256:106eb632ba7ae2857a044cec68c6efd8d647f67b2355f3b37e206b1686fee6aa"
+	PlaceholderImage = "ghcr.io/impulseframework/welcome@sha256:2d292c5d0ef6a47b8bbe2457288f5a0aed7588d8abf394ef08a07f5df55634cf"
 	// PlaceholderVersion is the version of the welcome image that digest was published
 	// as: the version welcome/VERSION records, or the one before it. A digest exists only
 	// once its image is published, and the image is published by the merge that raises
@@ -340,7 +340,7 @@ const (
 	// merged, and then its digest is named here. Between the two this names the version
 	// before. The workflow that publishes the image holds the digest to the registry's
 	// for this version at every run (.github/workflows/welcome-image.yml).
-	PlaceholderVersion = "v1"
+	PlaceholderVersion = "v2"
 )
 
 var (

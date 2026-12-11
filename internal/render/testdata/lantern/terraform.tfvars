@@ -73,7 +73,7 @@ cloud_armor = {
 
 # Defaults that are decisions, restated so they are visible here:
 #   hostnames                    = lantrn-console-tst. / lantrn-console-stg. / lantrn-console.impulseframework.dev
-#   placeholder_image            = ghcr.io/impulseframework/welcome@sha256:106eb632ba7ae2857a044cec68c6efd8d647f67b2355f3b37e206b1686fee6aa
+#   placeholder_image            = ghcr.io/impulseframework/welcome@sha256:2d292c5d0ef6a47b8bbe2457288f5a0aed7588d8abf394ef08a07f5df55634cf
 #   mail_mailbox                 = ""
 #   cloud_armor_sign_in_count    = 30
 #   cloud_armor_sign_in_interval = 60
