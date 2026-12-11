@@ -660,8 +660,8 @@ const (
 // GOTOOLCHAIN=local, so a newer go line fails them rather than downloading a toolchain,
 // and the fix is a new digest here (a test holds the two together).
 const (
-	goImage   = "cgr.dev/chainguard/go@sha256:905d3bb3fbb15a801a974de607f66c7ba655a327dc40f0a1d42d4a24708165bd"
-	goImageGo = "1.27.4"
+	goImage   = "cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8"
+	goImageGo = "1.27.5"
 )
 
 // goInstallEnv is the environment go install builds a commit pin in, the pipeline's and

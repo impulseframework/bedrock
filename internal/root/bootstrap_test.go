@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -527,10 +528,22 @@ func TestBootstrapRefusals(t *testing.T) {
 			id := int64(8000 + i)
 			brought[m.Role] = root.BroughtApp{ID: fmt.Sprint(id), Key: registerApp(t, srv, m, id, true)}
 		}
+		dir := t.TempDir()
 		var out bytes.Buffer
-		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: p, Dir: t.TempDir(), Token: []byte("test-token"), Brought: brought}, &out)
+		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: p, Dir: dir, Token: []byte("test-token"), Brought: brought}, &out)
 		if want := "Google's Cloud Build GitHub App (github.com/apps/google-cloud-build) is not installed on the imp-example organization: install it there as the Bot Account (imp-bot), for all repositories, and run bedrock org bootstrap again"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %v, want %q", err, want)
+		}
+		// The apps brought before the stop are in the directory's placement: the run again
+		// the refusal asks for finds them recorded and brings none a second time.
+		saved, err := org.ReadPlacementUnchecked(filepath.Join(dir, org.PlacementFile))
+		if err != nil {
+			t.Fatalf("the placement the stopped run left: %v", err)
+		}
+		for _, m := range saved.AppManifests() {
+			if saved.AppID(m.Role) == "" || saved.KeyVersion(m.Role.Key()) == "" {
+				t.Errorf("the placement the stopped run left records %s as App %q, its key at version %q; want both recorded", m.Role.Title(), saved.AppID(m.Role), saved.KeyVersion(m.Role.Key()))
+			}
 		}
 	})
 }
@@ -959,6 +972,68 @@ func TestBootstrapCreatorRefusals(t *testing.T) {
 		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: t.TempDir(), Token: []byte("test-token")}, &bytes.Buffer{})
 		if want := "the bootstrap's clients are not all wired"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Bootstrap() error = %v, want %q", err, want)
+		}
+	})
+}
+
+// TestBootstrapWritesThePlacementBeforeItMakesAnything: once its checks have passed (the
+// draft, the preflight, the Bot Account's token) and before it makes or grants anything,
+// the bootstrap writes placement.json into its directory, so a run that stops after that,
+// here at a refusal of the folder that is not for a permission, leaves the draft with the
+// break-glass account and the Bot Account's login and no project; a run refused at its
+// first grant, which granted nothing, leaves the file too; a run refused at its token
+// leaves no file.
+func TestBootstrapWritesThePlacementBeforeItMakesAnything(t *testing.T) {
+	t.Parallel()
+
+	t.Run("a run stopped at the folder", func(t *testing.T) {
+		t.Parallel()
+
+		fake, _, clients := bootstrapWorld(t)
+		fake.Refuse["CreateFolder"] = status.Error(codes.FailedPrecondition, "The organization has reached its folder limit.")
+		dir := t.TempDir()
+		var out bytes.Buffer
+		if _, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: dir, Token: []byte("test-token")}, &out); status.Code(errors.Cause(err)) != codes.FailedPrecondition {
+			t.Fatalf("Bootstrap() error = %v, want the refusal of the folder\n%s", err, out.String())
+		}
+		p, err := org.ReadPlacementUnchecked(filepath.Join(dir, org.PlacementFile))
+		if err != nil {
+			t.Fatalf("the placement the stopped run left: %v", err)
+		}
+		if p.BreakGlassAccount != "bedrock@imp.example" || p.GithubBotAccount != "imp-bot" || len(p.Projects) > 0 {
+			t.Errorf("the placement the stopped run left: break-glass account %q, Bot Account %q, projects %v; want bedrock@imp.example, imp-bot and none", p.BreakGlassAccount, p.GithubBotAccount, p.Projects)
+		}
+	})
+	t.Run("a run refused at its first grant", func(t *testing.T) {
+		t.Parallel()
+
+		fake, _, clients := bootstrapWorld(t)
+		refusal := status.Error(codes.PermissionDenied, "Policy update access denied.")
+		fake.Refuse["GrantOrganization"] = refusal
+		dir := t.TempDir()
+		if _, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: dir, Token: []byte("test-token")}, &bytes.Buffer{}); !errors.Is(err, refusal) {
+			t.Fatalf("Bootstrap() error = %v, want %v", err, refusal)
+		}
+		p, err := org.ReadPlacementUnchecked(filepath.Join(dir, org.PlacementFile))
+		if err != nil {
+			t.Fatalf("the placement the run refused at its first grant left: %v", err)
+		}
+		if p.BreakGlassAccount != "bedrock@imp.example" {
+			t.Errorf("the placement the run refused at its first grant left names the break-glass account %q, want bedrock@imp.example", p.BreakGlassAccount)
+		}
+	})
+	t.Run("a run refused at its token", func(t *testing.T) {
+		t.Parallel()
+
+		_, srv, clients := bootstrapWorld(t)
+		srv.Memberships["imp-example"] = "member"
+		dir := t.TempDir()
+		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: draft(), Dir: dir, Token: []byte("test-token")}, &bytes.Buffer{})
+		if want := "imp-bot, whose token this is, is a member of the imp-example organization, not an owner"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("Bootstrap() error = %v, want %q", err, want)
+		}
+		if _, err := os.Stat(filepath.Join(dir, org.PlacementFile)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("a run refused at its token left %s: %v", org.PlacementFile, err)
 		}
 	})
 }

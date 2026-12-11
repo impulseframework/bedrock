@@ -831,14 +831,7 @@ func keyReport(ctx context.Context, d deps, p *org.Placement, out io.Writer) {
 
 		return
 	}
-	lister, err := d.org.keys(ctx)
-	if err != nil {
-		fmt.Fprintf(out, "API keys not checked (%v): %s.\n", errors.Cause(err), does)
-
-		return
-	}
-	defer lister.Close()
-	keys, unrecorded, err := org.UnrestrictedKeys(ctx, p, lister)
+	keys, unrecorded, err := org.UnrestrictedKeys(ctx, p, d.org.keys)
 	if err != nil {
 		fmt.Fprintf(out, "API keys not checked (%v): %s.\n", errors.Cause(err), does)
 

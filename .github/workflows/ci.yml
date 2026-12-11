@@ -14,8 +14,11 @@ concurrency:
 
 jobs:
   golang-ci:
-    # A called workflow gets no more than its caller grants: the scans upload their findings
-    # to code scanning (security-events) and read the run they belong to (actions).
+    # A called workflow gets no more than its caller grants, so the permissions here are
+    # the ones its jobs declare. Three of them (the vulnerability check, the Semgrep scan
+    # and the lint) declare security-events and actions for the upload of their findings
+    # to code scanning, which this call leaves off (upload-sarif): the findings are in
+    # each job's log and nowhere else.
     permissions:
       contents: read
       security-events: write

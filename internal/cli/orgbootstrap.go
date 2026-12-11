@@ -59,7 +59,10 @@ const orgBootstrapLong = `bootstrap makes a root organization: the one thing mad
 at a terminal with the break-glass account's credentials (gcloud auth application-default login).
 From it every hosting organization is created by pull request (bedrock org create in the
 repository it makes). It looks before each step and makes what is missing, so a run that
-stopped finishes on the next run with the same directory.
+stopped finishes on the next run with the same directory. It writes placement.json into
+the directory before it makes or grants anything, so a run that stopped after that is
+finished by a run without the flags that name what the file records, as the same
+break-glass account.
 
 What it needs: the break-glass account holding Organization Administrator at the organization
 node, the one role it is granted there by hand, and Billing Account Administrator on the
@@ -90,7 +93,7 @@ triggers, the GitHub organization's immutable releases, on for every repository,
 repository's settings and ruleset with the infrastructure app as its bypass actor; last what
 Google gave the account as the creator, Owner on the root project and Folder Editor on the
 folder, off, and the check. It reads the organization's Essential Contacts too, after its
-preflight when placement.json records the root project and at its end on a first run, and
+preflight when placement.json records the root project and at its end otherwise, and
 prints a notice when there is none (README.md, "Bootstrapped by one command", step 2); the
 notice stops nothing. No terraform: the root organization is bedrock's own bookkeeping, kept
 true by API on every merge.
@@ -100,9 +103,11 @@ the one organization and the one open billing account they see, or --organizatio
 numeric id or its domain) and --billing-account among several; --prefix and
 --github-organization are asked for at the terminal when not given. The directory is where
 the repository is rendered: a new or empty one, or the one of a run that stopped, whose
-placement.json then names everything and no naming flag is taken. The bedrock running pins
-itself in the placement (a release, or a commit installed with go install), since the
-triggers' runs fetch it.
+placement.json then names everything and no naming flag is taken. A run in a directory
+whose placement.json names a break-glass account (breakGlassAccount) first reads whose the
+credentials are, and stops with nothing made or granted when they are another account's,
+naming both. The bedrock running pins itself in the placement (a release, or a commit
+installed with go install), since the triggers' runs fetch it.
 
 With --no-cloud it makes a root organization without a cloud: one that holds libraries alone,
 repositories that deploy nowhere, kept on GitHub by a workflow in its repository, with nothing
@@ -255,7 +260,7 @@ func (d deps) noCloudDraft(ctx context.Context, cmd *cobra.Command, dir string, 
 	}
 	path := filepath.Join(dir, orgPlacementFile)
 	if _, err := os.Stat(path); err == nil {
-		return resumedDraft(path, f, out)
+		return resumedDraft(path, f, cmd.Flags().Changed, out)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, errors.Wrapf(err, "os.Stat(): %s", path)
 	}
@@ -341,11 +346,20 @@ Apps and their keys", says how one is rotated.
 // bootstrapDraft is the placement the bootstrap starts from: the one in the directory,
 // from a run that stopped (which names everything, so no naming flag is taken), or a new
 // one from the flags, the discovery of whose the credentials are and what they see, and
-// the prompts for what neither gives.
+// the prompts for what neither gives. A run in a directory whose placement names a
+// break-glass account goes on only with that account's credentials.
 func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string, f *bootstrapFlags, out io.Writer) (*org.Placement, error) {
 	path := filepath.Join(dir, orgPlacementFile)
 	if _, err := os.Stat(path); err == nil {
-		return resumedDraft(path, f, out)
+		p, err := resumedDraft(path, f, cmd.Flags().Changed, out)
+		if err != nil {
+			return nil, err
+		}
+		if err := d.breakGlassCredentials(ctx, p, path); err != nil {
+			return nil, err
+		}
+
+		return p, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, errors.Wrapf(err, "os.Stat(): %s", path)
 	}
@@ -414,10 +428,37 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 	return p, nil
 }
 
+// breakGlassCredentials holds a run in a directory that holds a placement to the
+// break-glass account the placement names: the bootstrap runs as that account alone, so
+// another account's credentials are refused before the token is read and before anything
+// is made or granted. A placement without a cloud, or one that names no account, has no
+// credentials read here.
+func (d deps) breakGlassCredentials(ctx context.Context, p *org.Placement, path string) error {
+	if !p.HasCloud() || p.BreakGlassAccount == "" {
+		return nil
+	}
+	disc, err := d.rootOrg().Discovery(ctx)
+	if err != nil {
+		return err
+	}
+	defer disc.Close()
+	account, err := disc.Account(ctx)
+	if err != nil {
+		return err
+	}
+	if account != p.BreakGlassAccount {
+		return errors.Newf("these credentials are %s's, but %s names %s as the break-glass account (breakGlassAccount), and the bootstrap runs as that account alone. This run made and granted nothing: sign in as %s (gcloud auth application-default login) and run bedrock org bootstrap again in the same directory", account, path, p.BreakGlassAccount, p.BreakGlassAccount)
+	}
+
+	return nil
+}
+
 // resumedDraft is the placement the directory already holds, written by a run that
 // stopped or by hand: it names everything, and a flag that names something is refused,
-// since the record decides.
-func resumedDraft(path string, f *bootstrapFlags, out io.Writer) (*org.Placement, error) {
+// since the record decides. --region, --monthly-budget, --default-branch and
+// --approving-reviews count when they were given, whatever the value, so one given at its
+// default is refused too.
+func resumedDraft(path string, f *bootstrapFlags, given func(name string) bool, out io.Writer) (*org.Placement, error) {
 	p, err := org.ReadPlacementUnchecked(path)
 	if err != nil {
 		return nil, err
@@ -430,11 +471,13 @@ func resumedDraft(path string, f *bootstrapFlags, out io.Writer) (*org.Placement
 		"prefix": f.prefix != "", "organization": f.organization != "", "billing-account": f.billingAccount != "", "github-organization": f.githubOrganization != "",
 		domainFlag: len(f.domains) > 0, "key-operator": len(f.keyOperators) > 0, "label": len(f.labels) > 0, "app-prefix": f.appPrefix != "", "region-code": f.regionCode != "",
 		"library": len(f.libraries) > 0, "public-library": len(f.publicLibraries) > 0,
+		"region": given("region"), "monthly-budget": given("monthly-budget"), "default-branch": given("default-branch"), "approving-reviews": given("approving-reviews"),
 	} {
 		if set {
 			named = append(named, "--"+flag)
 		}
 	}
+	sort.Strings(named)
 	if len(named) > 0 {
 		return nil, errors.Newf("%s already records the %s root organization, and names everything: run again without %s, or start in an empty directory; to change what it records, edit the file", path, p.Prefix, strings.Join(named, ", "))
 	}

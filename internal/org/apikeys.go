@@ -65,8 +65,8 @@ type KeyLister interface {
 	Close() error
 }
 
-// KeyListerFunc opens a KeyLister.
-type KeyListerFunc func(ctx context.Context) (KeyLister, error)
+// KeyListerFunc opens a KeyLister whose lists are billed to the project.
+type KeyListerFunc func(ctx context.Context, project string) (KeyLister, error)
 
 // KeyClient lists a project's API keys and restricts one: what bedrock org apply opens
 // as the environment's layer identity after each apply of 2-env.
@@ -78,8 +78,8 @@ type KeyClient interface {
 }
 
 // KeyClientAsFunc opens a KeyClient as an identity the process's credentials may
-// impersonate.
-type KeyClientAsFunc func(ctx context.Context, identity string) (KeyClient, error)
+// impersonate, whose calls are billed to the project.
+type KeyClientAsFunc func(ctx context.Context, identity, project string) (KeyClient, error)
 
 // RestrictBrowserKeys restricts every API key in the project named as Firebase names its
 // browser key to the sign-in APIs, saying what it did, or that there was none. The
@@ -117,9 +117,12 @@ type UnrestrictedKey struct {
 }
 
 // UnrestrictedKeys lists, for each environment project the placement records, in
-// promotion order, every API key that carries no API restriction. Unrecorded names the
-// environments the placement records no project for, which are not read.
-func UnrestrictedKeys(ctx context.Context, p *Placement, list KeyLister) (keys []UnrestrictedKey, unrecorded []string, err error) {
+// promotion order, every API key that carries no API restriction. Each project's keys
+// are listed through a lister opened for that project, so the list is billed to the
+// project it reads, and closed before the next project's is opened. Unrecorded names the
+// environments the placement records no project for, which are not read and open no
+// lister.
+func UnrestrictedKeys(ctx context.Context, p *Placement, open KeyListerFunc) (keys []UnrestrictedKey, unrecorded []string, err error) {
 	for _, env := range Environments {
 		project := p.Projects[env]
 		if project == "" {
@@ -127,7 +130,7 @@ func UnrestrictedKeys(ctx context.Context, p *Placement, list KeyLister) (keys [
 
 			continue
 		}
-		projectKeys, err := list.ProjectKeys(ctx, project)
+		projectKeys, err := listProjectKeys(ctx, open, project)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -141,6 +144,18 @@ func UnrestrictedKeys(ctx context.Context, p *Placement, list KeyLister) (keys [
 	return keys, unrecorded, nil
 }
 
+// listProjectKeys opens a lister for the project, lists the project's keys through it and
+// closes it, whether or not the list was refused.
+func listProjectKeys(ctx context.Context, open KeyListerFunc, project string) ([]APIKey, error) {
+	list, err := open(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	defer list.Close()
+
+	return list.ProjectKeys(ctx, project)
+}
+
 // apiKeys is the KeyClient over the API Keys API.
 type apiKeys struct {
 	service *apikeys.Service
@@ -148,10 +163,15 @@ type apiKeys struct {
 	poll time.Duration
 }
 
-// NewKeyLister opens the API Keys client with Application Default Credentials; without
-// any, the open fails and says so. Each list is billed to the project it reads.
-func NewKeyLister(ctx context.Context) (KeyLister, error) {
-	return newKeyClient(ctx)
+// NewKeyLister opens the API Keys client with Application Default Credentials, billing
+// its lists to the project (the quota project): org check opens one for each environment
+// project, so each list is billed to the project it reads. The project is the client's,
+// not only a header on the call: Google's client sets that header on every request from
+// its own quota project, which without this option is the one the environment or the
+// credentials file names, over whatever the call set. Without credentials the open fails
+// and says so.
+func NewKeyLister(ctx context.Context, project string) (KeyLister, error) {
+	return newKeyClient(ctx, option.WithQuotaProject(project))
 }
 
 // impersonatedTokenSource is the impersonation, as NewKeyClientAs calls it: Google's own,
@@ -161,25 +181,32 @@ func NewKeyLister(ctx context.Context) (KeyLister, error) {
 var impersonatedTokenSource = impersonate.CredentialsTokenSource
 
 // NewKeyClientAs opens the API Keys client as the identity, impersonated with the
-// process's default credentials: bedrock org apply restricts Firebase's browser key as
-// the environment's layer identity.
-func NewKeyClientAs(ctx context.Context, identity string) (KeyClient, error) {
+// process's default credentials, billing its calls to the project (the quota project):
+// bedrock org apply restricts Firebase's browser key as the environment's layer identity,
+// billed to the environment's project. The project is the client's, as NewKeyLister's is,
+// and not only the header each call sets: where the environment names a quota project
+// (GOOGLE_CLOUD_QUOTA_PROJECT), Google's client puts that one on every request, over
+// whatever the call set. A credentials file's quota project never reached this client,
+// which is opened with the identity's token source and not with the file.
+func NewKeyClientAs(ctx context.Context, identity, project string) (KeyClient, error) {
 	source, err := impersonatedTokenSource(ctx, impersonate.CredentialsConfig{TargetPrincipal: identity, Scopes: []string{cloudPlatformScope}})
 	if err != nil {
 		return nil, errors.Wrapf(err, "impersonate.CredentialsTokenSource(): %s", identity)
 	}
 
-	return newKeyClient(ctx, option.WithTokenSource(source))
+	return newKeyClient(ctx, option.WithTokenSource(source), option.WithQuotaProject(project))
 }
 
 // newKeysService is the API Keys service's constructor, as newKeyClient calls it:
 // Google's own, which nothing but a test assigns. NewKeyLister opens with the process's
-// default credentials, which a test has none of: a test of it puts a function in the
-// constructor's place that records the options it is called with, and opens the service
-// at a server of the test's own. A test of NewKeyClientAs puts one there that records the
-// options and opens the service with them: an option beside the identity's token source
-// could send the client's calls somewhere else or bill them to another project, which a
-// call in a test, ended at the refusal of the token, does not show.
+// default credentials, which a test has none of, and the project it lists as the quota
+// project: a test of it puts a function in the constructor's place that records the
+// options it is called with, and opens the service at a server of the test's own. A test
+// of NewKeyClientAs puts one there that records the options and opens the service with
+// them, and holds the options to the identity's token source and the project as the
+// quota project, and nothing else: an option beside those could send the client's calls
+// somewhere else or bill them to another project, which a call in a test, ended at the
+// refusal of the token, does not show.
 var newKeysService = apikeys.NewService
 
 // newKeyClient opens the API Keys client with the options given, which a test points at

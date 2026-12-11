@@ -240,12 +240,13 @@ func (r *run) applyOne(ctx context.Context, store deploy.Store, lr org.LayerRun,
 	if lr.Environment == "" {
 		return nil
 	}
-	keys, err := r.clients.Keys(ctx, lr.Apply)
+	project := r.p.Projects[lr.Environment]
+	keys, err := r.clients.Keys(ctx, lr.Apply, project)
 	if err != nil {
 		return err
 	}
 
-	return org.RestrictBrowserKeys(ctx, keys, r.p.Projects[lr.Environment], r.out)
+	return org.RestrictBrowserKeys(ctx, keys, project, r.out)
 }
 
 // lastSummary is the last summary line tofu printed, or that there is none.

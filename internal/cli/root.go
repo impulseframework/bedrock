@@ -112,9 +112,10 @@ type orgClients struct {
 	permissions   org.PermissionTesterFunc
 	contacts      org.ContactReaderFunc
 	// keysAs opens the API Keys API as an impersonated identity, for org apply's
-	// restriction of Firebase's browser key as the environment's layer identity;
-	// googleAs opens Google Cloud as the root organization's creating identity, for
-	// org apply's creation of a hosting organization.
+	// restriction of Firebase's browser key as the environment's layer identity, its
+	// calls billed to the environment's project; googleAs opens Google Cloud as the root
+	// organization's creating identity, for org apply's creation of a hosting
+	// organization.
 	keysAs   org.KeyClientAsFunc
 	googleAs create.GoogleAsFunc
 	// root is what a root organization's commands reach Google Cloud and GitHub through

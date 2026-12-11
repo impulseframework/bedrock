@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-playground/errors/v5"
 	"github.com/google/go-cmp/cmp"
-	"github.com/google/go-cmp/cmp/cmpopts"
 	"google.golang.org/api/apikeys/v2"
 	"google.golang.org/api/option"
 )
@@ -144,7 +144,7 @@ func (f *fakeKeysServer) operation(w http.ResponseWriter, id string) {
 // referrer alone is too (an application restriction is not an API restriction), a
 // project with no keys names none, the keys of every page are read, a project the
 // placement does not record is not read, and a refused list is an error. Each list is
-// billed to the project it reads.
+// billed to the project it reads, through a client opened for that project.
 func TestUnrestrictedKeys(t *testing.T) {
 	t.Parallel()
 
@@ -224,16 +224,14 @@ func TestUnrestrictedKeys(t *testing.T) {
 			fake := &fakeKeysServer{pages: tt.pages, refuse: tt.refuse, billing: map[string]string{}}
 			srv := httptest.NewServer(fake)
 			t.Cleanup(srv.Close)
-			lister, err := newKeyClient(t.Context(), option.WithEndpoint(srv.URL), option.WithoutAuthentication(), option.WithHTTPClient(srv.Client()))
-			if err != nil {
-				t.Fatalf("newKeyClient() error = %v", err)
+			open := func(ctx context.Context, _ string) (KeyLister, error) {
+				return newKeyClient(ctx, option.WithEndpoint(srv.URL), option.WithoutAuthentication(), option.WithHTTPClient(srv.Client()))
 			}
-			defer lister.Close()
 			p := testPlacement(t)
 			for _, env := range tt.unrecord {
 				delete(p.Projects, env)
 			}
-			got, unrecorded, err := UnrestrictedKeys(t.Context(), p, lister)
+			got, unrecorded, err := UnrestrictedKeys(t.Context(), p, open)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("UnrestrictedKeys() error = %v, want %q", err, tt.wantErr)
@@ -262,32 +260,125 @@ func TestUnrestrictedKeys(t *testing.T) {
 	}
 }
 
+// openedLister is a KeyLister a test opens for one project: it lists that project alone,
+// as a client billed to it would be, refuses the list when told to, and records that it
+// was closed.
+type openedLister struct {
+	project string
+	refuse  bool
+	closed  bool
+}
+
+func (l *openedLister) ProjectKeys(_ context.Context, project string) ([]APIKey, error) {
+	if project != l.project {
+		return nil, errors.Newf("the lister opened for %s was asked for the keys of %s", l.project, project)
+	}
+	if l.refuse {
+		return nil, errors.Newf("Permission denied on apikeys.keys.list: %s", project)
+	}
+
+	return nil, nil
+}
+
+func (l *openedLister) Close() error {
+	l.closed = true
+
+	return nil
+}
+
+// TestUnrestrictedKeysOpensAListerForEachProject: UnrestrictedKeys opens one lister for
+// each environment project the placement records, with that project, in promotion order,
+// and none for an environment it records no project for; each lister lists its own
+// project alone and is closed before the next is opened, also when its list is refused.
+// A refused list, or an open that fails, is the error answered, and no later project is
+// opened.
+func TestUnrestrictedKeysOpensAListerForEachProject(t *testing.T) {
+	t.Parallel()
+
+	projects := testPlacement(t).Projects
+	tst, stg, prd := projects["tst"], projects["stg"], projects["prd"]
+	tests := []struct {
+		name       string
+		unrecord   []string
+		refuse     string
+		failOpen   string
+		wantOpened []string
+		wantErr    string
+	}{
+		{name: "every environment recorded", wantOpened: []string{tst, stg, prd}},
+		{name: "an environment not recorded", unrecord: []string{"stg"}, wantOpened: []string{tst, prd}},
+		{name: "a refused list", refuse: stg, wantOpened: []string{tst, stg}, wantErr: "Permission denied on apikeys.keys.list: " + stg},
+		{name: "an open that fails", failOpen: stg, wantOpened: []string{tst, stg}, wantErr: "the API Keys client did not open for " + stg},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			p := testPlacement(t)
+			for _, env := range tt.unrecord {
+				delete(p.Projects, env)
+			}
+			var (
+				opened  []string
+				listers []*openedLister
+			)
+			open := func(_ context.Context, project string) (KeyLister, error) {
+				for _, l := range listers {
+					if !l.closed {
+						t.Errorf("the lister of %s was opened while the lister of %s was still open", project, l.project)
+					}
+				}
+				opened = append(opened, project)
+				if tt.failOpen != "" && project == tt.failOpen {
+					return nil, errors.Newf("the API Keys client did not open for %s", project)
+				}
+				l := &openedLister{project: project, refuse: tt.refuse != "" && project == tt.refuse}
+				listers = append(listers, l)
+
+				return l, nil
+			}
+			_, _, err := UnrestrictedKeys(t.Context(), p, open)
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Errorf("UnrestrictedKeys() error = %v", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Errorf("UnrestrictedKeys() error = %v, want %q", err, tt.wantErr)
+			}
+			if diff := cmp.Diff(tt.wantOpened, opened); diff != "" {
+				t.Errorf("UnrestrictedKeys() opened listers for other projects than each recorded one, in order, until the first error (-want +got):\n%s", diff)
+			}
+			for _, l := range listers {
+				if !l.closed {
+					t.Errorf("the lister of %s was not closed", l.project)
+				}
+			}
+		})
+	}
+}
+
 // TestNewKeyListerBillsEachListToTheProjectItReads: NewKeyLister opens the API Keys
-// service with no option, so with the process's default credentials, and each list of
-// the client it answers arrives with the project it reads in the header that names a
-// call's quota project, the project the list is billed to. The service's constructor is
-// the package's variable, which holds a function here that records the options
-// NewKeyLister's client calls it with, and opens the service at a server of the test's
-// own, which records each list's path and that header. Two projects are listed, so a
-// header that named one project for every list would show. The process's default
-// credentials are named by a file that is not there, so a client opened by any other way
-// than the variable cannot be opened at all.
+// service for the project it is given with that project as the client's quota project and
+// no other option, and the list of the client it answers arrives at that project's path.
+// The service's constructor is the package's variable, which holds a function here that
+// records the options of each call and opens the service at a server of the test's own,
+// with the test's HTTP client; that client stands where Google's transport, which sets the
+// header that names a call's quota project, would be, so the test reads the options. Two
+// projects are opened, so an option that named one project for both would show. The
+// process's default credentials are named by a file that is not there, so a client opened
+// by any other way than the variable cannot be opened at all.
 func TestNewKeyListerBillsEachListToTheProjectItReads(t *testing.T) {
 	// The constructor swapped below is the package's and the variable the process's, so
 	// the test runs alone: t.Setenv forbids t.Parallel.
 	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", filepath.Join(t.TempDir(), "no-credentials.json"))
 
-	type list struct {
-		path, billedTo string
-	}
 	var (
 		mu    sync.Mutex
-		lists []list
+		lists []string
 	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
-		lists = append(lists, list{path: r.URL.Path, billedTo: r.Header.Get("X-Goog-User-Project")})
+		lists = append(lists, r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{})
 	}))
@@ -304,31 +395,27 @@ func TestNewKeyListerBillsEachListToTheProjectItReads(t *testing.T) {
 		newKeysService = library
 	})
 
-	lister, err := NewKeyLister(t.Context())
-	if err != nil {
-		t.Fatalf("NewKeyLister() = %v", err)
-	}
-	t.Cleanup(func() {
-		_ = lister.Close()
-	})
-	if diff := cmp.Diff([][]option.ClientOption{nil}, opened, cmpopts.EquateEmpty()); diff != "" {
-		t.Errorf("NewKeyLister() opened the API Keys service other than once, with no option (-want +got):\n%s", diff)
-	}
-
 	const dev, tst = "imr-example-dev-core-9c1d", "imr-example-tst-core-4e2a"
 	for _, project := range []string{dev, tst} {
-		if _, err := lister.ProjectKeys(t.Context(), project); err != nil {
-			t.Fatalf("ProjectKeys(%s) = %v", project, err)
+		lister, err := NewKeyLister(t.Context(), project)
+		if err != nil {
+			t.Fatalf("NewKeyLister(%s) = %v", project, err)
 		}
+		if _, err := lister.ProjectKeys(t.Context(), project); err != nil {
+			t.Errorf("ProjectKeys(%s) = %v", project, err)
+		}
+		if err := lister.Close(); err != nil {
+			t.Errorf("Close() of the lister of %s = %v", project, err)
+		}
+	}
+	if diff := cmp.Diff([][]option.ClientOption{{option.WithQuotaProject(dev)}, {option.WithQuotaProject(tst)}}, opened); diff != "" {
+		t.Errorf("NewKeyLister() called the API Keys service's constructor other than once for each project, with that project as the quota project alone (-want +got):\n%s", diff)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	want := []list{
-		{path: "/v2/projects/" + dev + "/locations/global/keys", billedTo: dev},
-		{path: "/v2/projects/" + tst + "/locations/global/keys", billedTo: tst},
-	}
-	if diff := cmp.Diff(want, lists, cmp.AllowUnexported(list{})); diff != "" {
-		t.Errorf("the lists of the client NewKeyLister() opened arrived other than each billed to the project it reads (-want +got):\n%s", diff)
+	want := []string{"/v2/projects/" + dev + "/locations/global/keys", "/v2/projects/" + tst + "/locations/global/keys"}
+	if diff := cmp.Diff(want, lists); diff != "" {
+		t.Errorf("the lists of the clients NewKeyLister() opened arrived other than each at its own project (-want +got):\n%s", diff)
 	}
 }
 

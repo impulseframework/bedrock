@@ -113,8 +113,8 @@ type bootstrap struct {
 }
 
 // quotaProject is the project the bootstrap's own calls bill their quota to: the root
-// project, which stands with its APIs on once the placement records its number, on a
-// run again; none on a first run, which has no project yet (the engine's run inside the
+// project, which stands with its APIs on, once the placement records its number; none
+// on a run whose placement does not record it yet (the engine's run inside the
 // bootstrap opens its own seam, billed to the project).
 func (b *bootstrap) quotaProject() string {
 	if b.p.ProjectNumbers[org.RootProjectKey] == "" {
@@ -137,8 +137,8 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		return nil, errors.New("the preflight did not pass; nothing was made")
 	}
 	// The organization's Essential Contacts are read with the call billed to the root
-	// project: here on a run again, whose placement records the project, and at the end
-	// on a first run, once seed has made and recorded it.
+	// project: here on a run whose placement records the project, and at the end on any
+	// other, once seed has recorded it.
 	contactsNow := b.quotaProject() != ""
 	b.contactsNotice(ctx, contactsNow)
 	bot, err := b.botAccount(ctx)
@@ -153,6 +153,12 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		return nil, err
 	}
 	defer b.secrets.Close()
+	// The placement is in the directory before anything is made or granted, so a run that
+	// stops from here on is finished by a run again, which the directory's placement holds
+	// to the break-glass account it names.
+	if err := b.save(); err != nil {
+		return nil, err
+	}
 	folder, err := b.seed(ctx)
 	if err != nil {
 		return nil, err
@@ -169,6 +175,11 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 	if err := b.apps(ctx); err != nil {
 		return nil, err
 	}
+	// The apps are recorded before the Cloud Build installation is looked for: a run that
+	// stops there finds them in the directory and makes no second app.
+	if err := b.save(); err != nil {
+		return nil, err
+	}
 	infraToken, err := b.installation(ctx)
 	if err != nil {
 		return nil, err
@@ -181,19 +192,7 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		return nil, err
 	}
 	cloned := b.clone(ctx, commit, infraToken)
-	fmt.Fprintf(out, "=== making the root organization as placement.json says ===\n")
-	// What the run could not make true and what it did not compare (a zone Cloud DNS
-	// refused, with the applier's token to put where the domain's DNS is served; a
-	// verification that waits) is a person's to see here, as it is on an apply's build,
-	// and so is what a run that stopped had gathered.
-	if _, err := runAndReport(ctx, clients, &Request{Placement: b.p, Dir: req.Dir, Mode: Apply, Commit: commit, GitHubToken: infraToken, Bootstrap: true}, out); err != nil {
-		return nil, err
-	}
-	if err := b.withdraw(ctx, folder); err != nil {
-		return nil, err
-	}
-	fmt.Fprintf(out, "=== checking ===\n")
-	report, err := runAndReport(ctx, clients, &Request{Placement: b.p, Dir: req.Dir, Mode: Check, Commit: commit, GitHubToken: infraToken}, out)
+	report, err := b.applyAndCheck(ctx, folder, commit, infraToken)
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +201,26 @@ func Bootstrap(ctx context.Context, clients *Clients, req *BootstrapRequest, out
 		b.p.Prefix, b.p.BreakGlassAccount, folder, b.p.Projects[org.RootProjectKey], b.p.GithubOrganization, b.p.SourceRepo, short(commit), bot, b.appIDs())
 
 	return &BootstrapResult{Placement: b.p, Commit: commit, Cloned: cloned, Report: report}, nil
+}
+
+// applyAndCheck makes the root organization as placement.json says, through the engine
+// the apply trigger runs, takes off the break-glass account what Google gave it as the
+// creator, and checks: it answers the check's report.
+func (b *bootstrap) applyAndCheck(ctx context.Context, folder, commit, infraToken string) (*Report, error) {
+	fmt.Fprintf(b.out, "=== making the root organization as placement.json says ===\n")
+	// What the run could not make true and what it did not compare (a zone Cloud DNS
+	// refused, with the applier's token to put where the domain's DNS is served; a
+	// verification that waits) is a person's to see here, as it is on an apply's build,
+	// and so is what a run that stopped had gathered.
+	if _, err := runAndReport(ctx, b.clients, &Request{Placement: b.p, Dir: b.req.Dir, Mode: Apply, Commit: commit, GitHubToken: infraToken, Bootstrap: true}, b.out); err != nil {
+		return nil, err
+	}
+	if err := b.withdraw(ctx, folder); err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(b.out, "=== checking ===\n")
+
+	return runAndReport(ctx, b.clients, &Request{Placement: b.p, Dir: b.req.Dir, Mode: Check, Commit: commit, GitHubToken: infraToken}, b.out)
 }
 
 // contactsNotice reads the organization's Essential Contacts and says what it found
@@ -303,8 +322,8 @@ func (b *bootstrap) seed(ctx context.Context) (string, error) {
 		p.Projects = map[string]string{}
 	}
 	if p.Projects[org.RootProjectKey] == "" {
-		// A run that stopped before the placement was saved left its project under the
-		// folder; the next run takes it up rather than making a second one.
+		// A run that stopped before the placement recorded its project left the project
+		// under the folder; the next run takes it up rather than making a second one.
 		found, err := b.google.FindProject(ctx, folder, p.Prefix+"-"+org.RootProjectKey+"-gbl-core-")
 		if err != nil {
 			return "", err

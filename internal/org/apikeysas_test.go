@@ -21,28 +21,34 @@ import (
 	"google.golang.org/api/option"
 )
 
-// asIdentity is the identity the tests open the API Keys client as.
-const asIdentity = "sa-org-apply@imr-example-dev-core-9c1d.iam.gserviceaccount.com"
+const (
+	// asIdentity is the identity the tests open the API Keys client as.
+	asIdentity = "sa-org-apply@imr-example-dev-core-9c1d.iam.gserviceaccount.com"
+	// asProject is the project the tests open the client for, and list.
+	asProject = "imr-example-dev-core-9c1d"
+)
 
-// TestNewKeyClientAsCallsAsTheIdentity: NewKeyClientAs asks for the token of the identity
-// it is given, with Cloud Platform's scope and no option, opens the API Keys service with
-// the source of that token and nothing else, and the client it opens calls with the token
-// it was answered. A client opened as another identity, or with the process's own, shows
-// that at its first call alone. The impersonation is the package's variable, which holds
-// a function here that records what the constructor calls it with
-// (recordImpersonations): an option the constructor gave it would change the credentials
-// the identity is impersonated with, so any option fails the test. The token source it
-// answers is Google's own, asking a stand-in for the IAM Credentials API that refuses
-// every token and says whose it was asked for, so a call of the client ends at that
-// refusal and its own request is never sent. That refusal comes before anything else the
-// client was opened with is used: an option beside the token source, which could send
-// the client's calls somewhere else or bill them to another project, shows at no call.
-// So the service's constructor is the package's variable too, which holds a function
-// here that records the options of the call and opens the service with them
+// TestNewKeyClientAsCallsAsTheIdentity: NewKeyClientAs asks for the token of the
+// identity it is given, with Cloud Platform's scope and no option, opens the API Keys
+// service with the source of that token and the project it is given as the quota
+// project, and nothing else, and the client it opens calls with the token it was
+// answered. A client opened as another identity, or with the process's own, shows that
+// at its first call alone. The impersonation is the package's variable, which holds a
+// function here that records what the constructor calls it with (recordImpersonations):
+// an option the constructor gave it would change the credentials the identity is
+// impersonated with, so any option fails the test. The token source it answers is
+// Google's own, asking a stand-in for the IAM Credentials API that refuses every token
+// and says whose it was asked for, so a call of the client ends at that refusal and its
+// own request is never sent. That refusal comes before anything else the client was
+// opened with is used: an option beside the token source, which could send the client's
+// calls somewhere else or bill them to another project, shows at no call. So the
+// service's constructor is the package's variable too, which holds a function here that
+// records the options of the call and opens the service with them
 // (recordKeysServiceOpenings): the options are read to be the one that carries the token
-// source the impersonation answered, that very one. The process's default credentials
-// are named by a file that is not there, so a client that was not handed the token
-// source cannot be opened at all.
+// source the impersonation answered, that very one, and then the one that names the
+// project as the quota project; any other option fails the test. The process's default
+// credentials are named by a file that is not there, so a client that was not handed the
+// token source cannot be opened at all.
 func TestNewKeyClientAsCallsAsTheIdentity(t *testing.T) {
 	// The impersonation and the constructor swapped below are the package's and the
 	// variable the process's, so the test runs alone: t.Setenv forbids t.Parallel.
@@ -51,7 +57,7 @@ func TestNewKeyClientAsCallsAsTheIdentity(t *testing.T) {
 	ctx := context.Background()
 	asked := recordImpersonations(t)
 	opened := recordKeysServiceOpenings(t)
-	client, err := NewKeyClientAs(ctx, asIdentity)
+	client, err := NewKeyClientAs(ctx, asIdentity, asProject)
 	if err != nil {
 		t.Fatalf("NewKeyClientAs() = %v", err)
 	}
@@ -64,16 +70,17 @@ func TestNewKeyClientAsCallsAsTheIdentity(t *testing.T) {
 		t.Errorf("NewKeyClientAs() asked for other than that identity's token, once, with Cloud Platform's scope and no option (-want +got):\n%s", diff)
 	}
 	// The option holds the token source in a field of its own, which is not exported, so
-	// the lists are compared whole: they are equal when the one option of the call holds
-	// the source the impersonation answered. An impersonation asked for other than once is
-	// reported above, and leaves no one source to compare with.
+	// the lists are compared whole: they are equal when the first option of the call holds
+	// the source the impersonation answered and the second names the project as the quota
+	// project. An impersonation asked for other than once is reported above, and leaves no
+	// one source to compare with.
 	if len(asked.answers) == 1 {
-		if want := [][]option.ClientOption{{option.WithTokenSource(asked.answers[0])}}; !reflect.DeepEqual(want, *opened) {
-			t.Errorf("NewKeyClientAs() called the service's constructor with %#v, want one call with the source of the identity's token and nothing else, %#v", *opened, want)
+		if want := [][]option.ClientOption{{option.WithTokenSource(asked.answers[0]), option.WithQuotaProject(asProject)}}; !reflect.DeepEqual(want, *opened) {
+			t.Errorf("NewKeyClientAs() called the service's constructor with %#v, want one call with the source of the identity's token, the project as the quota project and nothing else, %#v", *opened, want)
 		}
 	}
 	want := tokenRefusal(asIdentity, cloudPlatformScope)
-	if _, err := client.ProjectKeys(ctx, "imr-example-dev-core-9c1d"); err == nil || !strings.Contains(err.Error(), want) {
+	if _, err := client.ProjectKeys(ctx, asProject); err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("a call of the client NewKeyClientAs() opened = %v, want the refusal %q: the client does not call with the token it asked for", err, want)
 	}
 }
@@ -90,7 +97,7 @@ func TestNewKeyClientAsImpersonatesWithTheProcessCredentials(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "no-credentials.json")
 	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", missing)
 
-	client, err := NewKeyClientAs(context.Background(), asIdentity)
+	client, err := NewKeyClientAs(context.Background(), asIdentity, asProject)
 	if err == nil {
 		_ = client.Close()
 		t.Fatalf("NewKeyClientAs() opened a client with the process's credentials missing: the impersonation does not open with them")

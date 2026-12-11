@@ -905,6 +905,18 @@ commit to a release needs nothing by hand: the triggers' commit shape runs a rel
 shape. A root organization without a cloud has no trigger: its workflow's jobs fetch a
 release and build a commit alike, and a move of either kind applies nothing.
 
+A commit pin is built by the triggers' build step with the Go of the image that step
+names, and no other, and bedrock moves that image when its own `go.mod` asks for a newer
+Go. Triggers whose steps were applied before such a move still name the older image, so
+a commit pin of the newer bedrock stops at their build step, where Go answers that the
+module `requires go >=` a newer Go than the one running: in an organization's repository
+after a move from one commit to another, which applies nothing, and in an application's,
+whatever its pin was before. A release pin of it does not: no step builds a release. For
+a commit pin, the steps are applied from the newer bedrock first: in a hosting
+organization, 0-bootstrap from that branch by hand; in a root organization,
+`bedrock org bootstrap <dir>` again in the clone; an application takes a release pin of
+it, and its next release's stack apply brings the steps there.
+
 Push the commit before pinning it: the proxy knows only pushed commits, and when it is
 asked about one too soon it remembers for about 30 minutes that it did not know it.
 `upgrade` then says to push first and retry.
@@ -2716,21 +2728,26 @@ for each domain delegated to it, `--key-operator` for each member who rotates a 
 `--label` and `--app-prefix`, the three GitHub Apps' name prefix. It checks the two
 roles `org preflight` checks first, then looks before each step and makes what is
 missing, so a run that stopped finishes on the next run in the same directory, whose
-`placement.json` records everything made. In order: the Bot Account's token, read from
-`GITHUB_TOKEN` or asked for without echo (a classic personal access token of the `repo`,
-`read:user` and `read:org` scopes; the bootstrap checks that it is the account's and the
-account an owner of the GitHub organization); the break-glass account's own Folder
-Creator and Project Creator at the organization node, which the bootstrap grants it when
-it has the folder or the root project to make and the account lacks one, and which stay;
-the organization's folder at the organization node, named after the prefix, and the root
-project `<prefix>-root-gbl-core-<suffix>` under it, each tried again for up to seven
-minutes while Google does not yet honor a role granted moments ago, the project linked to
-the billing account with its APIs enabled, and the state bucket
-`<prefix>-root-gbl-state-<suffix>`; the token's secret, its first version pinned
-(`githubTokenVersion`), every connection naming its alias `current`; the three GitHub Apps,
-infrastructure, deployer and release, made in the browser from the manifests bedrock
-declares (a page the command serves on the computer: Create, then Install for all
-repositories, for each; `--no-browser` prints the address) or brought
+`placement.json` records everything made. The file is written before anything is made or
+granted, so a run that stopped after that is finished by a run without the flags that
+name what the file records.
+A run in a directory whose `placement.json` names a break-glass account
+(`breakGlassAccount`) first reads whose the credentials are, and stops with nothing made
+or granted when they are another account's, naming both accounts. In order: the Bot
+Account's token, read from `GITHUB_TOKEN` or asked for without echo (a classic personal
+access token of the `repo`, `read:user` and `read:org` scopes; the bootstrap checks that
+it is the account's and the account an owner of the GitHub organization); the
+break-glass account's own Folder Creator and Project Creator at the organization node,
+which the bootstrap grants it when it has the folder or the root project to make and the
+account lacks one, and which stay; the organization's folder at the organization node,
+named after the prefix, and the root project `<prefix>-root-gbl-core-<suffix>` under it,
+each tried again for up to seven minutes while Google does not yet honor a role granted
+moments ago, the project linked to the billing account with its APIs enabled, and the
+state bucket `<prefix>-root-gbl-state-<suffix>`; the token's secret, its first version
+pinned (`githubTokenVersion`), every connection naming its alias `current`; the three
+GitHub Apps, infrastructure, deployer and release, made in the browser from the
+manifests bedrock declares (a page the command serves on the computer: Create, then
+Install for all repositories, for each; `--no-browser` prints the address) or brought
 (`--infrastructure-app` with `--infrastructure-key`, and the deployer's and release's
 pairs) and held to the same declaration, each key going from GitHub into its secret and
 its version pinned; the Cloud Build installation found through the infrastructure app;
@@ -2739,7 +2756,7 @@ the placement and the rendered README as its first commit; then everything the a
 true, through the same engine the apply trigger runs; last what Google gave it as the
 creator, Owner on the root project and Folder Editor on the folder, off; and the check.
 It also reads the organization's Essential Contacts, after its preflight when
-`placement.json` records the root project and at its end on a first run, and prints a
+`placement.json` records the root project and at its end otherwise, and prints a
 notice when there is none (step 2 of the setup list below); the notice stops nothing. No
 key and no token touches the computer's disk. The IAM grants
 above the folder are the bootstrap's own, never a hand step: Folder Creator and Project
@@ -3159,7 +3176,12 @@ list of APIs that accept the key; a key with none is accepted by every API in th
 that takes an API key), with the same credentials and on the same terms: Firebase's browser
 key, which initializing Identity Platform creates in each environment project, when
 Firebase has made it again since `bedrock org apply` restricted it, or any other key
-(`2-env/README.md`, "Identity Platform").
+(`2-env/README.md`, "Identity Platform"). It opens the API Keys client once for each
+environment project, with that project as the client's quota project, so each list is
+billed to the project it reads, whatever quota project the credentials file or
+`GOOGLE_CLOUD_QUOTA_PROJECT` names. The triggers' runners hold Service Usage Consumer on
+each environment project for it (`1-org/runners.tf`); where Google refuses a list, the
+report says the keys were not checked, with Google's answer.
 
 The two Cloud Build triggers 0-bootstrap renders in the boot project plan and apply the
 layers. Their steps live in the trigger, which a pull request cannot change: the first
@@ -3227,8 +3249,10 @@ and stg before either applies in a new organization). After each apply of 2-env 
 browser key ("Browser key (auto created by Firebase)") in the environment project to the
 two sign-in APIs, identitytoolkit.googleapis.com and securetoken.googleapis.com, as the
 layer identity: no layer can declare the key, since OpenTofu adopts a key only by the id
-Firebase assigns it and the Google provider finds no key by its name. A person applies one
-layer again with no change to it by starting the apply trigger with `_LAYER`, and for
+Firebase assigns it and the Google provider finds no key by its name. The list and the
+restriction are billed to the environment project, which is their client's quota project,
+whatever project `GOOGLE_CLOUD_QUOTA_PROJECT` names where the apply runs. A person applies
+one layer again with no change to it by starting the apply trigger with `_LAYER`, and for
 2-env `_ENVIRONMENT` (`gcloud builds triggers run <prefix>-boot-<region code>-layers-apply
 --region=<region> --project=<boot project> --branch=<default branch>
 --substitutions=_LAYER=2-env,_ENVIRONMENT=tst`; `0-bootstrap/README.md`, "The Cloud
@@ -3597,7 +3621,7 @@ and every step keeps its own timeout (Maintenance windows, above).
 Between an application's registration and its first release its sites have no image of
 their own, and the stack creates every Cloud Run service with the image the placement
 names as `placeholderImage`. A first placement names the framework's welcome image,
-`ghcr.io/impulseframework/welcome`, by the digest of its version v1: one small program,
+`ghcr.io/impulseframework/welcome`, by the digest of its version v2: one small program,
 the `welcome` directory of this repository, which answers every request, at every path,
 with one page saying that the site is set up and that its application has not had a
 release yet. The first deploy takes its place.
@@ -3628,15 +3652,17 @@ version, which is the tag, and the SHA-256 of what the image is made of (every f
 the directory but its tests and the record). The directory's test refuses a record whose
 hash is not the files', so a change to the program, the page or the Dockerfile says in
 the test's failure what to do: before the version has ever been published, record the
-new hash; after, raise the version there. The workflow
-`.github/workflows/welcome-image.yml` publishes it: on a push to master that touches the
-image, or started by hand, it looks for the version's tag in the registry. When the tag
-is there it checks that the published image carries the hash the record names (the
-label `dev.impulseframework.welcome.sources`) and publishes nothing, and it refuses a
-record that names other sources for a published version. When the tag is not there it
-builds the binary with the module's Go (static, linux/amd64), builds the image, starts it
-with a site's binary as its arguments, asks it for the page over HTTP/1.1 and over
-unencrypted HTTP/2, and pushes it once it has answered both. Started by hand on a
+new hash; after, raise the version there. The Go the binary is built with is part of the
+image and not of the record: the same files published again, built with a newer Go, take
+the next version and keep the hash, as v2 does (the files of v1, built with Go 1.27.5).
+The workflow `.github/workflows/welcome-image.yml` publishes it: on a push to master that
+touches the image, or started by hand, it looks for the version's tag in the registry.
+When the tag is there it checks that the published image carries the hash the record
+names (the label `dev.impulseframework.welcome.sources`) and publishes nothing, and it
+refuses a record that names other sources for a published version. When the tag is not
+there it builds the binary with the module's Go (static, linux/amd64), builds the image,
+starts it with a site's binary as its arguments, asks it for the page over HTTP/1.1 and
+over unencrypted HTTP/2, and pushes it once it has answered both. Started by hand on a
 branch, it publishes the version that branch records, which is how a lab round gets the
 image a pull request names before the merge.
 

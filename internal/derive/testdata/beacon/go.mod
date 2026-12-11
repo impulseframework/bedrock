@@ -1,6 +1,6 @@
 module github.com/impulseframework/beacon
 
-go 1.27.4
+go 1.27.5
 
 require (
 	cloud.google.com/go/logging v1.19.1
