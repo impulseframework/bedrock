@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.3.1](https://github.com/impulseframework/bedrock/compare/v0.3.0...v0.3.1) (2026-12-11)
+
+
+### Features
+
+* bedrock org bootstrap and bedrock org preflight say so when the organization has no Essential Contact, the only address Google sends its notices about the organization to ([#36](https://github.com/impulseframework/bedrock/issues/36)) ([6ec24a9](https://github.com/impulseframework/bedrock/commit/6ec24a9ff6ec4ef48ebd2c7b401ff46af1fad4bb))
+
+
+### Bug Fixes
+
+* a bedrock org bootstrap stopped for the Cloud Build GitHub App records its GitHub Apps first, so the run again makes none a second time ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* a first bedrock org bootstrap writes placement.json before it makes or grants anything, so a run that stopped is finished by a run again as the same break-glass account ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* a new site's welcome page is the welcome image v2, the same page built with Go 1.27.5, which fixes GO-2026-7052 ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* bedrock org apply bills its API key list and restriction to the environment's project, whatever project GOOGLE_CLOUD_QUOTA_PROJECT names ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* bedrock org bootstrap grants the break-glass account Folder Creator and Project Creator itself, at the organization node, so the root project no longer depends on Google's domain-wide Project Creator ([#36](https://github.com/impulseframework/bedrock/issues/36)) ([6ec24a9](https://github.com/impulseframework/bedrock/commit/6ec24a9ff6ec4ef48ebd2c7b401ff46af1fad4bb))
+* bedrock org bootstrap run again refuses --region, --monthly-budget, --default-branch and --approving-reviews, as it refuses the other flags that name what placement.json records ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* bedrock org bootstrap run again stops in its first seconds, naming both accounts and granting nothing, when its credentials are not the break-glass account placement.json names ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* bedrock org check bills each project's API key list to the project it reads, whatever quota project the credentials name ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* bedrock org preflight asks for one role on the organization, Organization Administrator ([#36](https://github.com/impulseframework/bedrock/issues/36)) ([6ec24a9](https://github.com/impulseframework/bedrock/commit/6ec24a9ff6ec4ef48ebd2c7b401ff46af1fad4bb))
+
+
+### Documentation
+
+* the README says that triggers applied before a Go bump do not build a commit pin of the newer bedrock, and the way across ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+* the setup steps say who adds the organization's Essential Contact, and how ([#36](https://github.com/impulseframework/bedrock/issues/36)) ([6ec24a9](https://github.com/impulseframework/bedrock/commit/6ec24a9ff6ec4ef48ebd2c7b401ff46af1fad4bb))
+
+
+### Code Upgrade
+
+* **deps:** bedrock builds with Go 1.27.5, golang.org/x/net v0.64.0 and golang.org/x/crypto v0.60.0, and an organization's pipeline builds it in a Go 1.27.5 image, which fix GO-2026-7052 ([#38](https://github.com/impulseframework/bedrock/issues/38)) ([7646539](https://github.com/impulseframework/bedrock/commit/7646539293d686d23c0fd640bb47f96c05222ee8))
+
 ## [0.3.0](https://github.com/impulseframework/bedrock/compare/v0.2.0...v0.3.0) (2026-12-08)
 
 
