@@ -905,6 +905,18 @@ commit to a release needs nothing by hand: the triggers' commit shape runs a rel
 shape. A root organization without a cloud has no trigger: its workflow's jobs fetch a
 release and build a commit alike, and a move of either kind applies nothing.
 
+A commit pin is built by the triggers' build step with the Go of the image that step
+names, and no other, and bedrock moves that image when its own `go.mod` asks for a newer
+Go. Triggers whose steps were applied before such a move still name the older image, so
+a commit pin of the newer bedrock stops at their build step, where Go answers that the
+module `requires go >=` a newer Go than the one running: in an organization's repository
+after a move from one commit to another, which applies nothing, and in an application's,
+whatever its pin was before. A release pin of it does not: no step builds a release. For
+a commit pin, the steps are applied from the newer bedrock first: in a hosting
+organization, 0-bootstrap from that branch by hand; in a root organization,
+`bedrock org bootstrap <dir>` again in the clone; an application takes a release pin of
+it, and its next release's stack apply brings the steps there.
+
 Push the commit before pinning it: the proxy knows only pushed commits, and when it is
 asked about one too soon it remembers for about 30 minutes that it did not know it.
 `upgrade` then says to push first and retry.
