@@ -3652,15 +3652,17 @@ version, which is the tag, and the SHA-256 of what the image is made of (every f
 the directory but its tests and the record). The directory's test refuses a record whose
 hash is not the files', so a change to the program, the page or the Dockerfile says in
 the test's failure what to do: before the version has ever been published, record the
-new hash; after, raise the version there. The workflow
-`.github/workflows/welcome-image.yml` publishes it: on a push to master that touches the
-image, or started by hand, it looks for the version's tag in the registry. When the tag
-is there it checks that the published image carries the hash the record names (the
-label `dev.impulseframework.welcome.sources`) and publishes nothing, and it refuses a
-record that names other sources for a published version. When the tag is not there it
-builds the binary with the module's Go (static, linux/amd64), builds the image, starts it
-with a site's binary as its arguments, asks it for the page over HTTP/1.1 and over
-unencrypted HTTP/2, and pushes it once it has answered both. Started by hand on a
+new hash; after, raise the version there. The Go the binary is built with is part of the
+image and not of the record: the same files published again, built with a newer Go, take
+the next version and keep the hash, as v2 does (the files of v1, built with Go 1.27.5).
+The workflow `.github/workflows/welcome-image.yml` publishes it: on a push to master that
+touches the image, or started by hand, it looks for the version's tag in the registry.
+When the tag is there it checks that the published image carries the hash the record
+names (the label `dev.impulseframework.welcome.sources`) and publishes nothing, and it
+refuses a record that names other sources for a published version. When the tag is not
+there it builds the binary with the module's Go (static, linux/amd64), builds the image,
+starts it with a site's binary as its arguments, asks it for the page over HTTP/1.1 and
+over unencrypted HTTP/2, and pushes it once it has answered both. Started by hand on a
 branch, it publishes the version that branch records, which is how a lab round gets the
 image a pull request names before the merge.
 
