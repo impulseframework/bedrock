@@ -1,0 +1,73 @@
+# What impulse new writes, read by bedrock. The fixture applications under
+# internal/derive/testdata are small applications kept by hand, and they do not follow the
+# framework: a release of impulse that changes what impulse new writes leaves them as they
+# were, so every test of this repository can pass while bedrock refuses each application
+# that release makes.
+#
+# This makes two applications with the released impulse, at the version this module's
+# go.mod requires: the application impulse new makes with no option, and one with file
+# storage and two sites, since bedrock reads the flat layout and the sites layout apart. In
+# each it runs bedrock render, bedrock check and bedrock migration check, with bedrock built
+# from the commit, against a made-up placement, and every command must exit 0. So it fails
+# on the pull request that moves this module to an impulse release whose applications
+# bedrock cannot read, before a bedrock release carries the move. Its commands are
+# .github/scripts/new-application.sh, which a person runs the same way (README.md,
+# "Development").
+#
+# What this does not see: an application impulse new makes with other options (another
+# shape, tenancy, outlets), an application an earlier impulse made and the upgrade moved,
+# and anything after the render: no plan, no apply, no build of the application's image.
+name: new application
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: new-application-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  render:
+    name: an application made by the released impulse renders
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # The generators impulse new runs for the file storage and the sites start the Spanner
+      # emulator in a container through testcontainers, whose reaper (Ryuk) is not needed on
+      # a runner discarded after the job; impulse's own CI leaves it off for the same reason.
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+      # impulse new makes each application's first commit.
+      GIT_AUTHOR_NAME: ci
+      GIT_AUTHOR_EMAIL: ci@example.com
+      GIT_COMMITTER_NAME: ci
+      GIT_COMMITTER_EMAIL: ci@example.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Build bedrock from the commit
+        run: go build -o "$RUNNER_TEMP/bin/bedrock" .
+      - name: Install the released impulse this module requires
+        env:
+          GOBIN: ${{ runner.temp }}/bin
+        run: |
+          set -euo pipefail
+          version="$(go list -m -f '{{.Version}}' github.com/impulseframework/impulse)"
+          echo "impulse $version, as go.mod requires it"
+          go install "github.com/impulseframework/impulse/cmd/impulse@$version"
+      - name: Make two applications and run bedrock in each
+        run: |
+          set -euo pipefail
+          PATH="$RUNNER_TEMP/bin:$PATH" .github/scripts/new-application.sh "$RUNNER_TEMP/applications"

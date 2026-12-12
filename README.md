@@ -3752,3 +3752,16 @@ the Go stage's toolchain, which reaches the image as the standard library inside
 binaries: a Go release that fixes a finding of severity high is taken up by a new digest of
 the Go image, in the template and in `goImage`. An application seeded earlier keeps its
 Dockerfile, which is its own, and moves a digest there by hand.
+
+The fixture applications under `internal/derive/testdata` are kept by hand and do not
+follow the framework. The `new application` workflow
+(`.github/workflows/new-application.yml`) is where a change to what `impulse new` writes
+that bedrock cannot read fails: on every pull request and on a push to master it makes two
+applications with the released `impulse`, at the version this module's `go.mod` requires,
+the application as the command makes it and one with file storage and two sites, and runs
+`bedrock render`, `bedrock check` and `bedrock migration check` in each with bedrock built
+from the commit. So it fails on the pull request that moves this module to an impulse
+release whose applications bedrock cannot read. Its commands are
+`.github/scripts/new-application.sh <directory>`, which runs anywhere `impulse`,
+`bedrock`, `go`, `bun` and `git` are on the path and a container can start (the generators
+start the Spanner emulator in one).
