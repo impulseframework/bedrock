@@ -92,6 +92,7 @@ cat > "$work/sites/infrastructure/placement.json" <<'EOF'
   "bedrockVersion": "v0.3.1",
   "bedrockSha256": "0000000000000000000000000000000000000000000000000000000000000000",
   "seed": ["tst"],
+  "maintenance": {"prd": "anytime"},
   "projects": {
     "tst": {"id": "demo-tst-gbl-core-0000", "number": "123456789012"},
     "stg": {"id": "demo-stg-gbl-core-0000", "number": "123456789013"},
