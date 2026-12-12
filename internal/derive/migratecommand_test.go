@@ -22,6 +22,8 @@ func TestMigrateCommand(t *testing.T) {
 		declaredMain = "package main\n\nimport (\n\t\"github.com/impulseframework/impulse/deployment\"\n\n\t\"github.com/example/app/pkg/deploy\"\n)\n\nfunc main() {\n\tdeployment.Main(deploy.Command())\n}\n"
 		deployFile   = "pkg/deploy/deploy.go"
 		mainGo       = migrateDir + "/main.go"
+		// seeded is a Seeded field whose function literal constructs the site level.
+		seeded = "\t\tSeeded: func(ctx context.Context, _ *config.DataConfiguration, _ io.Writer) error {\n\t\t\t_, err := config.NewSiteConfiguration(ctx)\n\n\t\t\treturn err\n\t\t},\n"
 	)
 	// declares is pkg/deploy's file declaring the command, its literal on line 10 with
 	// the fields given.
@@ -102,9 +104,14 @@ func TestMigrateCommand(t *testing.T) {
 			wantErr: "pkg/deploy holds 2 deployment.Command literals; bedrock reads the configuration levels the migrate command constructs from the Open of its one literal (Open: config.NewDataConfiguration)",
 		},
 		{
-			name:    "a literal that sets no Open is refused",
-			files:   map[string]string{mainGo: declaredMain, deployFile: declares("\t\tClose: (*config.DataConfiguration).Close,\n")},
+			name:    "a literal that sets no Open is refused, whatever another field constructs",
+			files:   map[string]string{mainGo: declaredMain, deployFile: declares(seeded)},
 			wantErr: "pkg/deploy/deploy.go:10: the Open of the deployment.Command names no configuration level's constructor from github.com/example/app/pkg/config; bedrock reads the levels the migrate command constructs from it (Open: config.NewDataConfiguration)",
+		},
+		{
+			name:       "a level another field of the command constructs is not read",
+			files:      map[string]string{mainGo: declaredMain, deployFile: declares(seeded + "\t\tOpen: config.NewDataConfiguration,\n")},
+			wantLevels: []string{LevelCore, LevelData},
 		},
 		{
 			name:    "an Open that names a function of the package's own is refused",
@@ -126,8 +133,16 @@ func TestMigrateCommand(t *testing.T) {
 			wantErr: "cmd/deployment/migrate/main.go hands no command to the framework's deployment.Main: the migrate command is the framework's, and an application declares what it runs over; write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them",
 		},
 		{
-			name:    "a command of its own that imports no config package is refused",
+			name:    "a main.go whose func main is empty is refused",
 			files:   map[string]string{mainGo: "package main\n\nfunc main() {}\n"},
+			wantErr: "cmd/deployment/migrate/main.go hands no command to the framework's deployment.Main: the migrate command is the framework's, and an application declares what it runs over; write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them",
+		},
+		{
+			name: "a call of Main outside func main is not the program's, and is refused",
+			files: map[string]string{
+				mainGo:     "package main\n\nimport (\n\t\"context\"\n\n\t\"github.com/impulseframework/impulse/deployment\"\n\n\t\"github.com/example/app/pkg/config\"\n\t\"github.com/example/app/pkg/deploy\"\n)\n\nfunc main() {\n\t_, _ = config.NewSiteConfiguration(context.Background())\n}\n\nfunc framework() {\n\tdeployment.Main(deploy.Command())\n}\n",
+				deployFile: declares("\t\tOpen: config.NewDataConfiguration,\n"),
+			},
 			wantErr: "cmd/deployment/migrate/main.go hands no command to the framework's deployment.Main: the migrate command is the framework's, and an application declares what it runs over; write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them",
 		},
 		{

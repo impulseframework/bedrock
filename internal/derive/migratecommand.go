@@ -219,34 +219,41 @@ func isCommandType(expr ast.Expr, local string) bool {
 	return ok && pkg.Name == local
 }
 
-// deploymentMainCall returns the file's call of the library's Main, through whatever name
-// the file imports the library under, or nil.
+// deploymentMainCall returns the call of the library's Main in the file's func main,
+// through whatever name the file imports the library under, or nil. A call in another
+// function is not read: func main is what the program runs.
 func deploymentMainCall(f *ast.File) *ast.CallExpr {
 	local := importName(f, deploymentPath)
 	if local == "" {
 		return nil
 	}
 	var found *ast.CallExpr
-	ast.Inspect(f, func(n ast.Node) bool {
-		if found != nil {
-			return false
+	for _, decl := range f.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || fn.Name.Name != "main" || fn.Body == nil {
+			continue
 		}
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		fun := call.Fun
-		if index, ok := fun.(*ast.IndexExpr); ok {
-			fun = index.X
-		}
-		if sel, ok := fun.(*ast.SelectorExpr); ok && sel.Sel.Name == deploymentMain {
-			if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == local {
-				found = call
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if found != nil {
+				return false
 			}
-		}
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			fun := call.Fun
+			if index, ok := fun.(*ast.IndexExpr); ok {
+				fun = index.X
+			}
+			if sel, ok := fun.(*ast.SelectorExpr); ok && sel.Sel.Name == deploymentMain {
+				if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == local {
+					found = call
+				}
+			}
 
-		return true
-	})
+			return true
+		})
+	}
 
 	return found
 }
