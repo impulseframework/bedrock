@@ -130,12 +130,22 @@ func TestMigrateCommand(t *testing.T) {
 			files:   map[string]string{mainGo: "package main\n\nfunc main() {}\n"},
 			wantErr: "cmd/deployment/migrate/main.go does not import the config package github.com/example/app/pkg/config; a migrate command hands its deployment.Command to the framework's deployment.Main (deployment.Main(deploy.Command())), or constructs a configuration level in its own main.go",
 		},
+		{
+			name: "a package whose import path climbs out of the application is refused",
+			files: map[string]string{
+				mainGo:                 "package main\n\nimport (\n\t\"github.com/impulseframework/impulse/deployment\"\n\n\t\"github.com/example/app/../outside\"\n)\n\nfunc main() {\n\tdeployment.Main(outside.Command())\n}\n",
+				"../outside/deploy.go": declares("\t\tOpen: config.NewDataConfiguration,\n"),
+			},
+			wantErr: "cmd/deployment/migrate/main.go hands deployment.Main something bedrock cannot read the migrate command from: hand it the command a package of the application's own declares (deployment.Main(deploy.Command())), or a deployment.Command literal",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			root := t.TempDir()
+			// The application's root is a directory of its own, so a file can be written
+			// beside it, outside the application.
+			root := filepath.Join(t.TempDir(), "app")
 			for rel, content := range tt.files {
 				abs := filepath.Join(root, filepath.FromSlash(rel))
 				if err := os.MkdirAll(filepath.Dir(abs), 0o750); err != nil {

@@ -10,8 +10,10 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -112,7 +114,8 @@ func unreadArgument(rel string) error {
 }
 
 // calledPackageDir returns the root-relative directory of the application's own package
-// whose function the expression calls with no arguments, through the file's import of it.
+// whose function the expression calls with no arguments, through the file's import of it:
+// an import path under the module's that names a directory inside the application.
 func calledPackageDir(a *app.App, f *ast.File, expr ast.Expr) (string, bool) {
 	call, ok := expr.(*ast.CallExpr)
 	if !ok || len(call.Args) != 0 {
@@ -136,7 +139,9 @@ func calledPackageDir(a *app.App, f *ast.File, expr ast.Expr) (string, bool) {
 			local = imp.Name.Name
 		}
 		if local == pkg.Name {
-			return a.ModuleDir(p)
+			dir, own := a.ModuleDir(p)
+
+			return dir, own && fs.ValidPath(dir)
 		}
 	}
 
@@ -144,11 +149,17 @@ func calledPackageDir(a *app.App, f *ast.File, expr ast.Expr) (string, bool) {
 }
 
 // packageCommandLiteral reads the package's one deployment.Command literal, tests left
-// out.
+// out. The package is read inside the application alone (an os.Root), since its directory
+// comes from an import path main.go names.
 func packageCommandLiteral(a *app.App, dir string) (declaredCommand, error) {
-	entries, err := os.ReadDir(a.Abs(dir))
+	root, err := os.OpenRoot(a.Root)
 	if err != nil {
-		return declaredCommand{}, errors.Wrapf(err, "os.ReadDir(): %s", dir)
+		return declaredCommand{}, errors.Wrap(err, "os.OpenRoot()")
+	}
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), dir)
+	if err != nil {
+		return declaredCommand{}, errors.Wrapf(err, "fs.ReadDir(): %s", dir)
 	}
 	var found []declaredCommand
 	for _, e := range entries {
@@ -157,9 +168,9 @@ func packageCommandLiteral(a *app.App, dir string) (declaredCommand, error) {
 			continue
 		}
 		rel := path.Join(dir, name)
-		src, err := os.ReadFile(a.Abs(rel))
+		src, err := root.ReadFile(filepath.FromSlash(rel))
 		if err != nil {
-			return declaredCommand{}, errors.Wrapf(err, "os.ReadFile(): %s", rel)
+			return declaredCommand{}, errors.Wrapf(err, "os.Root.ReadFile(): %s", rel)
 		}
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, rel, src, parser.SkipObjectResolution)
