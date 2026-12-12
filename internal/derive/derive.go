@@ -932,9 +932,8 @@ type Schema struct {
 	// MigrationsDir is the root-relative directory of the schema migrations.
 	MigrationsDir string
 	// MigrateCall names the function the migration calls to apply them, as a reader
-	// would: <package dir> <function> for a migrate command of the application's own,
-	// "the framework's deployment.MigrateSchema" for one the application declares, which
-	// hands its deployment.Command to the framework's deployment.Main (migratecommand.go).
+	// would: "the framework's deployment.MigrateSchema", which the migrate command the
+	// application declares runs (migratecommand.go).
 	MigrateCall string
 	// GenerateDir is the root-relative directory holding the //go:generate directive
 	// that runs the site generator, and GeneratePackage that file's package: where

@@ -90,7 +90,7 @@ COPY --from=build-env /build /
 
 # The server serves the bundle from the directory APP_CONSOLE_DIST names (pkg/config, site
 # level). The migrate command reads schema/migrations and schema/roles/staff.json relative
-# to its working directory (pkg/deploy.MigrationsSource, staff.RolesPath), so both sit
+# to its working directory (the framework's deployment.MigrationsSource, staff.RolesPath), so both sit
 # under the working directory set below.
 COPY --from=console-build-env /src/web/dist/console /home/nonroot/web/dist/console
 COPY schema/migrations /home/nonroot/schema/migrations

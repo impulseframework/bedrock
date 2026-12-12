@@ -112,23 +112,23 @@ func TestMigrateCommand(t *testing.T) {
 			wantErr: "pkg/deploy/deploy.go:10: the Open of the deployment.Command names no configuration level's constructor from github.com/example/app/pkg/config; bedrock reads the levels the migrate command constructs from it (Open: config.NewDataConfiguration)",
 		},
 		{
-			name: "a command of the application's own that constructs the data level in main.go",
+			name: "a command of the application's own that constructs the data level in main.go is refused",
 			files: map[string]string{
 				mainGo: "package main\n\nimport (\n\t\"context\"\n\n\t\"github.com/example/app/pkg/config\"\n)\n\nfunc main() {\n\t_, _ = config.NewDataConfiguration(context.Background())\n}\n",
 			},
-			wantLevels: []string{LevelCore, LevelData},
+			wantErr: "cmd/deployment/migrate/main.go hands no command to the framework's deployment.Main: the migrate command is the framework's, and an application declares what it runs over; write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them",
 		},
 		{
-			name: "a command of its own that imports the library for its functions and never calls Main",
+			name: "a command of its own that imports the library for its functions and never calls Main is refused",
 			files: map[string]string{
 				mainGo: "package main\n\nimport (\n\t\"context\"\n\n\t\"github.com/impulseframework/impulse/deployment\"\n\n\t\"github.com/example/app/pkg/config\"\n)\n\nfunc main() {\n\tctx := context.Background()\n\tdata, _ := config.NewDataConfiguration(ctx)\n\t_ = deployment.MigrateSchema(ctx, data.Settings())\n}\n",
 			},
-			wantLevels: []string{LevelCore, LevelData},
+			wantErr: "cmd/deployment/migrate/main.go hands no command to the framework's deployment.Main: the migrate command is the framework's, and an application declares what it runs over; write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them",
 		},
 		{
 			name:    "a command of its own that imports no config package is refused",
 			files:   map[string]string{mainGo: "package main\n\nfunc main() {}\n"},
-			wantErr: "cmd/deployment/migrate/main.go does not import the config package github.com/example/app/pkg/config; a migrate command hands its deployment.Command to the framework's deployment.Main (deployment.Main(deploy.Command())), or constructs a configuration level in its own main.go",
+			wantErr: "cmd/deployment/migrate/main.go hands no command to the framework's deployment.Main: the migrate command is the framework's, and an application declares what it runs over; write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them",
 		},
 		{
 			name: "a package whose import path climbs out of the application is refused",

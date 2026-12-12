@@ -168,7 +168,7 @@ func TestDerive(t *testing.T) {
 				"members/okta oidc application: outlet portal, callback GET /portal/api/user/okta/callback; Issuer=APP_MEMBERS_OKTA_ISSUER ClientID=APP_MEMBERS_OKTA_CLIENT_ID ClientSecret=APP_MEMBERS_OKTA_CLIENT_SECRET RedirectURL=APP_MEMBERS_OKTA_REDIRECT_URL",
 				"staff/directory google directory: outlet default, callback GET /api/user/directory/callback; HostedDomain=APP_STAFF_DIRECTORY_HOSTED_DOMAIN AdministeredWorkspaces=APP_STAFF_DIRECTORY_ADMINISTERED_WORKSPACES ClientID=APP_STAFF_DIRECTORY_CLIENT_ID ClientSecret=APP_STAFF_DIRECTORY_CLIENT_SECRET RedirectURL=APP_STAFF_DIRECTORY_REDIRECT_URL GroupPrefix=APP_STAFF_DIRECTORY_GROUP_PREFIX GroupLookup=APP_STAFF_DIRECTORY_GROUP_LOOKUP; workspaces one; groups staff- direct",
 			},
-			wantSchema: Schema{MigrationsDir: "schema/migrations", MigrateCall: "pkg/deploy MigrateSchema", GenerateDir: "cmd/generate", GeneratePackage: "generate"},
+			wantSchema: Schema{MigrationsDir: "schema/migrations", MigrateCall: "the framework's deployment.MigrateSchema", GenerateDir: "cmd/generate", GeneratePackage: "generate"},
 			wantHostnames: map[string]string{
 				"tst": "harbor-tst.impulseframework.dev",
 				"stg": "harbor-stg.impulseframework.dev",
@@ -239,7 +239,7 @@ func TestDerive(t *testing.T) {
 			wantSite:     []string{varPort, "APP_CONSOLE_DIST"},
 			wantSiteLvls: []string{LevelCore, LevelData, LevelSite},
 			wantMigrate:  []string{LevelCore, LevelData},
-			wantSchema:   Schema{MigrationsDir: "schema/migrations", MigrateCall: "pkg/deploy MigrateSchema", GenerateDir: "cmd/generate", GeneratePackage: "generate"},
+			wantSchema:   Schema{MigrationsDir: "schema/migrations", MigrateCall: "the framework's deployment.MigrateSchema", GenerateDir: "cmd/generate", GeneratePackage: "generate"},
 			wantHostnames: map[string]string{
 				"tst": "beacon-tst.impulseframework.dev",
 				"stg": "beacon-stg.impulseframework.dev",

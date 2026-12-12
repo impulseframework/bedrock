@@ -1,8 +1,8 @@
 // migratecommand.go reads the migrate command an application declares: a main.go at
 // cmd/deployment/migrate that hands the framework's deployment.Main the
 // deployment.Command a package of the application's own declares, whose Open names the
-// configuration levels the command constructs. A migrate command of the application's
-// own is read as any main package is (process).
+// configuration levels the command constructs. A migrate command that is a program of the
+// application's own, one that hands no command to deployment.Main, is refused.
 
 package derive
 
@@ -36,9 +36,8 @@ const (
 	commandOpen = "Open"
 )
 
-// migrateCommand reads the migrate command for the levels it constructs: from the Open of
-// the deployment.Command its main.go hands the framework's deployment.Main, or, for a
-// command of the application's own, as process reads a main package.
+// migrateCommand reads the migrate command for the levels it constructs, from the Open of
+// the deployment.Command its main.go hands the framework's deployment.Main.
 func (m *Model) migrateCommand(a *app.App, cfg *config) (Process, error) {
 	rel := path.Join(migrateDir, mainFile)
 	src, err := os.ReadFile(a.Abs(rel))
@@ -52,12 +51,7 @@ func (m *Model) migrateCommand(a *app.App, cfg *config) (Process, error) {
 	}
 	call := deploymentMainCall(f)
 	if call == nil {
-		p, err := m.process(a, cfg, migrateProcess, migrateDir)
-		if err != nil {
-			return Process{}, errors.Newf("%s; a migrate command hands its %s.%s to the framework's %s.%s (deployment.Main(deploy.Command())), or constructs a configuration level in its own main.go", errors.Cause(err), path.Base(deploymentPath), commandType, path.Base(deploymentPath), deploymentMain)
-		}
-
-		return p, nil
+		return Process{}, errors.Newf("%s hands no command to the framework's %s.%s: the migrate command is the framework's, and an application declares what it runs over; write main as deployment.Main(deploy.Command()) and declare the %s.%s in pkg/deploy, as impulse new writes them", rel, path.Base(deploymentPath), deploymentMain, path.Base(deploymentPath), commandType)
 	}
 	command, err := commandLiteral(a, rel, fset, f, call)
 	if err != nil {

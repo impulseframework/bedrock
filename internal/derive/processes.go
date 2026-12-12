@@ -1,7 +1,8 @@
 // processes.go reads the deployed processes: the served sites (sites.go), the migration
 // and the job process, the configuration levels each constructs, and the schema the
-// migration applies. A migrate command the application declares, which hands its
-// deployment.Command to the framework's deployment.Main, is read in migratecommand.go.
+// migration applies. The migrate command, which an application declares as the
+// deployment.Command it hands the framework's deployment.Main, is read in
+// migratecommand.go.
 
 package derive
 
@@ -28,10 +29,8 @@ const (
 	// application's declaration that its image speaks h2c, from which the stack names the
 	// service's port h2c and Cloud Run lifts the 32 MiB bounds of HTTP/1 bodies.
 	ServerPackage = "github.com/impulseframework/impulse/resource/server"
-	// migrateSchemaFunc is the function the migrate command calls to apply the schema: a
-	// package of the application's own declares it for a command of its own; for a
-	// command the application declares (migratecommand.go), the framework's deployment
-	// library applies it.
+	// migrateSchemaFunc is the framework's deployment library's function that applies the
+	// schema, which the migrate command an application declares runs (migratecommand.go).
 	migrateSchemaFunc = "MigrateSchema"
 	fileScheme        = "file://"
 )
@@ -284,52 +283,7 @@ func (m *Model) schema(a *app.App) error {
 	if m.Migrate == nil {
 		return nil
 	}
-
-	rel := path.Join(m.Migrate.Dir, mainFile)
-	src, err := os.ReadFile(a.Abs(rel))
-	if err != nil {
-		return errors.Wrapf(err, "os.ReadFile(): %s", rel)
-	}
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, rel, src, parser.SkipObjectResolution)
-	if err != nil {
-		return errors.Wrap(err, "parser.ParseFile()")
-	}
-	if deploymentMainCall(f) != nil {
-		m.Schema.MigrateCall = "the framework's " + path.Base(deploymentPath) + "." + migrateSchemaFunc
-
-		return nil
-	}
-	imports := map[string]string{}
-	for _, imp := range f.Imports {
-		p, err := strconv.Unquote(imp.Path.Value)
-		if err != nil {
-			continue
-		}
-		local := path.Base(p)
-		if imp.Name != nil {
-			local = imp.Name.Name
-		}
-		imports[local] = p
-	}
-	ast.Inspect(f, func(n ast.Node) bool {
-		sel, ok := n.(*ast.SelectorExpr)
-		if !ok || sel.Sel.Name != migrateSchemaFunc {
-			return true
-		}
-		pkg, ok := sel.X.(*ast.Ident)
-		if !ok {
-			return true
-		}
-		if dir, local := a.ModuleDir(imports[pkg.Name]); local {
-			m.Schema.MigrateCall = dir + " " + migrateSchemaFunc
-		}
-
-		return true
-	})
-	if m.Schema.MigrateCall == "" {
-		return errors.Newf("%s calls no %s of the application's own", rel, migrateSchemaFunc)
-	}
+	m.Schema.MigrateCall = "the framework's " + path.Base(deploymentPath) + "." + migrateSchemaFunc
 
 	return nil
 }
