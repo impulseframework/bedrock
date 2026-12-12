@@ -1,6 +1,7 @@
 // processes.go reads the deployed processes: the served sites (sites.go), the migration
 // and the job process, the configuration levels each constructs, and the schema the
-// migration applies.
+// migration applies. A migrate command the application declares, which hands its
+// deployment.Command to the framework's deployment.Main, is read in migratecommand.go.
 
 package derive
 
@@ -27,7 +28,10 @@ const (
 	// application's declaration that its image speaks h2c, from which the stack names the
 	// service's port h2c and Cloud Run lifts the 32 MiB bounds of HTTP/1 bodies.
 	ServerPackage = "github.com/impulseframework/impulse/resource/server"
-	// migrateSchemaFunc is the function the migrate command calls to apply the schema.
+	// migrateSchemaFunc is the function the migrate command calls to apply the schema: a
+	// package of the application's own declares it for a command of its own; for a
+	// command the application declares (migratecommand.go), the framework's deployment
+	// library applies it.
 	migrateSchemaFunc = "MigrateSchema"
 	fileScheme        = "file://"
 )
@@ -38,7 +42,7 @@ func (m *Model) processes(a *app.App, cfg *config, profile *app.Profile) error {
 		return err
 	}
 	if slices.Contains(a.MainPackages, migrateDir) {
-		migrate, err := m.process(a, cfg, migrateProcess, migrateDir)
+		migrate, err := m.migrateCommand(a, cfg)
 		if err != nil {
 			return err
 		}
@@ -290,6 +294,11 @@ func (m *Model) schema(a *app.App) error {
 	f, err := parser.ParseFile(fset, rel, src, parser.SkipObjectResolution)
 	if err != nil {
 		return errors.Wrap(err, "parser.ParseFile()")
+	}
+	if deploymentMainCall(f) != nil {
+		m.Schema.MigrateCall = "the framework's " + path.Base(deploymentPath) + "." + migrateSchemaFunc
+
+		return nil
 	}
 	imports := map[string]string{}
 	for _, imp := range f.Imports {
