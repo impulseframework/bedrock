@@ -535,7 +535,12 @@ hands it, are read from what the application declares: the `Open` of the
 `deployment.Command` that its `main.go` hands the framework's `deployment.Main`
 (`Open: config.NewDataConfiguration`, in `pkg/deploy` as `impulse new` writes it); a
 migrate command that is a program of the application's own, one that hands no command to
-`deployment.Main`, is refused with what to write; a main package
+`deployment.Main`, is refused with what to write, and nothing beyond that declaration is
+read: the command is taken to be the one `deployment.Command` literal of the package
+`main.go` names, whichever function holds it, and a level that other code constructs
+(another field of the command, `main.go` beside its call of `deployment.Main`, another
+file of either package) or a change made to the command after its literal is not seen; a
+main package
 under `cmd/jobs` becomes the job process: a template Cloud Run job in the primary
 region (never run, never deployed to; each build copies it into a job of its own, named
 after it with the build's version, on the build's image), its runtime identity with the
