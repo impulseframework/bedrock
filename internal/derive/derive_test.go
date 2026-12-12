@@ -275,7 +275,7 @@ func TestDerive(t *testing.T) {
 			wantSiteLvls: []string{LevelCore, LevelData, LevelSite},
 			wantMigrate:  []string{LevelCore, LevelData},
 			wantMethods:  []string{"staff/password password"},
-			wantSchema:   Schema{MigrationsDir: "schema/migrations", MigrateCall: "pkg/deploy MigrateSchema", GenerateDir: "cmd/generate", GeneratePackage: "generate"},
+			wantSchema:   Schema{MigrationsDir: "schema/migrations", MigrateCall: "the framework's deployment.MigrateSchema", GenerateDir: "cmd/generate", GeneratePackage: "generate"},
 			wantHostnames: map[string]string{
 				"tst": "lantrn-console-tst.impulseframework.dev, lanterns-tst.impulseframework.dev",
 				"stg": "lantrn-console-stg.impulseframework.dev, lanterns-stg.impulseframework.dev",
