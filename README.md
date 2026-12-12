@@ -529,7 +529,13 @@ the mailbox), and its app password (`APP_MAIL_APP_PASSWORD`) a secret the migrat
 reads too, since the data level opens the sender;
 a main package under `cmd/deployment/migrate` becomes the migrate command, which the
 pipeline takes out of each build's image and runs on the build worker as the deploy
-identity, granted database admin on the application's own database by the stack; a main package
+identity, granted database admin on the application's own database by the stack, and the
+configuration levels it constructs, which decide the settings and secrets the pipeline
+hands it, are read from what the application declares: the `Open` of the
+`deployment.Command` that its `main.go` hands the framework's `deployment.Main`
+(`Open: config.NewDataConfiguration`, in `pkg/deploy` as `impulse new` writes it), or, in
+an application that runs a migrate command of its own, the level constructors that
+`main.go` calls; a main package
 under `cmd/jobs` becomes the job process: a template Cloud Run job in the primary
 region (never run, never deployed to; each build copies it into a job of its own, named
 after it with the build's version, on the build's image), its runtime identity with the
