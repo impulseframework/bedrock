@@ -195,9 +195,14 @@ func (d *Desired) OperatorGrants() []Grant {
 }
 
 // TotalBudget is the root organization's spend budget, on every project of the billing
-// account: the amount the placement names (monthlyBudget).
-func (d *Desired) TotalBudget() org.Budget {
-	return org.TotalBudget(d.p.Prefix, d.p.MonthlyBudget)
+// account: the amount the placement names (monthlyBudget), and whether it names one; a
+// placement that leaves monthlyBudget out (0) names none.
+func (d *Desired) TotalBudget() (org.Budget, bool) {
+	if d.p.MonthlyBudget == 0 {
+		return org.Budget{}, false
+	}
+
+	return org.TotalBudget(d.p.Prefix, d.p.MonthlyBudget), true
 }
 
 // FolderRoles are the roles the two runners hold on the organization's folder: the reads

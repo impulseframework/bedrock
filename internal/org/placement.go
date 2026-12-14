@@ -126,10 +126,12 @@ type Placement struct {
 	BillingAccount string `json:"billingAccount"`
 	// MonthlyBudget is the spend budget, in whole units of the billing account's currency
 	// a month: a hosting organization's own, on its folder, made by the creation; a root
-	// organization's, on the whole billing account, made by the bootstrap; both kept by the
-	// root organization's apply, with alerts at half, nine tenths and the whole of it to
-	// the billing account's administrators and users. Required: a budget nobody set is
-	// what the hand step it replaces existed to prevent.
+	// organization's, on the whole billing account, made by the bootstrap or, named later,
+	// by the apply; both kept by the root organization's apply, with alerts at half, nine
+	// tenths and the whole of it to the billing account's administrators and users.
+	// Required in a hosting organization: a budget nobody set is what the hand step it
+	// replaces existed to prevent. Optional in a root organization: a billing account that
+	// several root organizations share is watched whole by the one that names it.
 	MonthlyBudget int64 `json:"monthlyBudget,omitempty"`
 	// AppsDomain is the domain the applications' hostnames hang under, never the
 	// identity domain. A root organization has none.
@@ -639,17 +641,21 @@ func (p *Placement) Validate() error {
 	return p.validateHosting()
 }
 
-// validateMonthlyBudget requires the spend budget: a hosting organization's on its
-// folder, a root organization's on the whole billing account, each a positive whole
-// amount in the billing account's currency a month.
+// validateMonthlyBudget holds the spend budget to a positive whole amount in the billing
+// account's currency a month. A hosting organization requires its own, on its folder. A
+// root organization may leave its own, on the whole billing account, out: a billing
+// account that several root organizations share is watched whole by the one that names
+// it, so the account's total sends one set of mails.
 func (p *Placement) validateMonthlyBudget() error {
-	if p.MonthlyBudget <= 0 {
-		where := "its folder"
-		if p.IsRoot() {
-			where = "the whole billing account"
+	if p.IsRoot() {
+		if p.MonthlyBudget < 0 {
+			return errors.Newf("monthlyBudget %d is not a positive whole number: a root organization names its spend budget on the whole billing account in whole units of the account's currency a month, or leaves monthlyBudget out and keeps none", p.MonthlyBudget)
 		}
 
-		return errors.Newf("monthlyBudget is missing or not positive: the spend budget on %s, in whole units of the billing account's currency a month, which the root organization makes and keeps", where)
+		return nil
+	}
+	if p.MonthlyBudget <= 0 {
+		return errors.New("monthlyBudget is missing or not positive: the spend budget on its folder, in whole units of the billing account's currency a month, which the root organization makes and keeps")
 	}
 
 	return nil

@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/go-playground/errors/v5"
@@ -145,7 +144,7 @@ func newOrgBootstrap(d deps) *cobra.Command {
 	cmd.Flags().StringVar(&f.organization, "organization", "", "the Google Cloud organization, by numeric id or domain, when the credentials see several")
 	cmd.Flags().StringVar(&f.billingAccount, "billing-account", "", "the billing account (XXXXXX-XXXXXX-XXXXXX) when the credentials see several")
 	cmd.Flags().StringVar(&f.githubOrganization, "github-organization", "", "the GitHub organization's login; asked for at the terminal when left out")
-	cmd.Flags().Int64Var(&f.monthlyBudget, "monthly-budget", 0, "the spend budget on the whole billing account, in whole units of its currency a month, with alerts at 50, 90 and 100 percent to its administrators and users; asked for at the terminal when left out")
+	cmd.Flags().Int64Var(&f.monthlyBudget, "monthly-budget", 0, "the spend budget on the whole billing account, in whole units of its currency a month, with alerts at 50, 90 and 100 percent to its administrators and users; left out, the root organization keeps none (name it in one root organization per billing account)")
 	cmd.Flags().StringVar(&f.defaultBranch, "default-branch", "master", "the default branch of the repository, and of every repository under the organization")
 	cmd.Flags().StringVar(&f.region, "region", defaultRegion, "the region the root project's connection, triggers and state bucket are in")
 	cmd.Flags().StringVar(&f.regionCode, "region-code", "", "the three-character code bedrock's names carry for the region (us-central1: uc1), when it is not the initials and the number")
@@ -393,7 +392,7 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 	if err != nil {
 		return nil, err
 	}
-	budget, err := monthlyBudget(f.monthlyBudget, ask)
+	budget, err := monthlyBudget(f.monthlyBudget)
 	if err != nil {
 		return nil, err
 	}
@@ -568,28 +567,17 @@ func chooseBillingAccount(ctx context.Context, disc rootorg.Discovery, flag stri
 	return ask.Choose("The billing account the organization's projects link to:", choices)
 }
 
-// named is a value the flag gives, else the one typed at the terminal, else refused.
-// monthlyBudget is the spend budget on the whole billing account: the flag, or the
-// answer at the terminal, a positive whole number.
-func monthlyBudget(flag int64, ask *prompt.Prompter) (int64, error) {
-	if flag > 0 {
-		return flag, nil
-	}
+// monthlyBudget is the spend budget on the whole billing account: the flag, a positive
+// whole number; left out (0), the root organization names none, and none is made.
+func monthlyBudget(flag int64) (int64, error) {
 	if flag < 0 {
 		return 0, errors.Newf("--monthly-budget %d is not a positive whole number", flag)
 	}
-	answer, err := named("", "monthly-budget", "The spend budget on the whole billing account, in whole units of its currency a month (alerts at 50, 90 and 100 percent of it go to the account's administrators and users):", ask)
-	if err != nil {
-		return 0, err
-	}
-	budget, err := strconv.ParseInt(strings.TrimSpace(answer), 10, 64)
-	if err != nil || budget <= 0 {
-		return 0, errors.Newf("%q is not a positive whole number for --monthly-budget", answer)
-	}
 
-	return budget, nil
+	return flag, nil
 }
 
+// named is a value the flag gives, else the one typed at the terminal, else refused.
 func named(flag, name, question string, ask *prompt.Prompter) (string, error) {
 	if flag != "" {
 		return flag, nil

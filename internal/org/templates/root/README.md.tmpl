@@ -155,7 +155,7 @@ at a terminal, with the break-glass account's credentials (`gcloud auth
 application-default login`):
 
 ```bash
-bedrock org bootstrap <dir> --prefix {{.Prefix}} --github-organization {{.GithubOrganization}} --monthly-budget <units> [--domain <domain>]... [--key-operator <member>]...
+bedrock org bootstrap <dir> --prefix {{.Prefix}} --github-organization {{.GithubOrganization}} [--monthly-budget <units>] [--domain <domain>]... [--key-operator <member>]...
 ```
 
 Before it, by hand, where it happens:
@@ -344,23 +344,26 @@ again, in a clone: it finds everything that stands and makes the rest.
 Destroying the organization, project and all, is `bedrock org destroy`, by
 hand, refused while a hosting organization is recorded as created; it deletes
 the zones ahead of the project ("Making a zone again" says why) and takes the
-spend budget `{{.Prefix}} billing account` off the billing account; it leaves
-this repository and the three apps on GitHub, takes the plan trigger's check
-out of the repository's ruleset (the trigger is gone with the project, and the
-journal line's pull request merges on the review alone until a bootstrap again
-requires the check), and every domain delegated here then points at servers
-that answer nothing, so a root organization is destroyed once no domain is.
+spend budget `{{.Prefix}} billing account` off the billing account where one
+stands; it leaves this repository and the three apps on GitHub, takes the plan
+trigger's check out of the repository's ruleset (the trigger is gone with the
+project, and the journal line's pull request merges on the review alone until
+a bootstrap again requires the check), and every domain delegated here then
+points at servers that answer nothing, so a root organization is destroyed
+once no domain is.
 
 ## Spend budgets and the billing export
 
 Two kinds of spend budget stand on the billing account `{{.BillingAccount}}`,
-made by bedrock and kept by the apply, so that none is set by hand and none is
-forgotten:
+made by bedrock and kept by the apply, so that none is set by hand:
 
 - `{{.Prefix}} billing account`, on every project of the account: the amount
   `monthlyBudget` names in `placement.json` here, in whole units of the
-  account's currency a month. The bootstrap made it, so the account's whole
-  spend is watched from the first day.
+  account's currency a month. It is optional: a billing account that several
+  root organizations share is watched whole by the one that names it, so the
+  account's total sends one set of mails, and a root organization that names
+  none keeps none. The bootstrap makes it when `--monthly-budget` is given;
+  named later by pull request, it is made by the apply.
 - `<prefix> organization`, one per hosting organization, on its folder: the
   amount its record names (`organizations/<prefix>/placement.json`,
   `monthlyBudget`). The creation made it, before the organization's first

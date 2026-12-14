@@ -529,7 +529,18 @@ the mailbox), and its app password (`APP_MAIL_APP_PASSWORD`) a secret the migrat
 reads too, since the data level opens the sender;
 a main package under `cmd/deployment/migrate` becomes the migrate command, which the
 pipeline takes out of each build's image and runs on the build worker as the deploy
-identity, granted database admin on the application's own database by the stack; a main package
+identity, granted database admin on the application's own database by the stack, and the
+configuration levels it constructs, which decide the settings and secrets the pipeline
+hands it, are read from what the application declares: the `Open` of the
+`deployment.Command` that its `main.go` hands the framework's `deployment.Main`
+(`Open: config.NewDataConfiguration`, in `pkg/deploy` as `impulse new` writes it); a
+migrate command that is a program of the application's own, one that hands no command to
+`deployment.Main`, is refused with what to write, and nothing beyond that declaration is
+read: the command is taken to be the one `deployment.Command` literal of the package
+`main.go` names, whichever function holds it, and a level that other code constructs
+(another field of the command, `main.go` beside its call of `deployment.Main`, another
+file of either package) or a change made to the command after its literal is not seen; a
+main package
 under `cmd/jobs` becomes the job process: a template Cloud Run job in the primary
 region (never run, never deployed to; each build copies it into a job of its own, named
 after it with the build's version, on the build's image), its runtime identity with the
@@ -2869,7 +2880,9 @@ the hand-off. No grant is given by hand in between. A created organization is le
 the pull request what its merge creates. Left by hand, after the creation: the role groups
 as the hosting README says; its spend budget the creation made
 on its folder from its record (`monthlyBudget`), and the root organization's apply keeps it
-beside its own on the whole billing account, with the billing export's dataset in the root
+beside its own on the whole billing account, which a root organization names or leaves out
+(`monthlyBudget` in its `placement.json`: a billing account that several root organizations
+share is watched whole by the one that names it), with the billing export's dataset in the root
 project (the root `README.md`, "Spend budgets and the billing export"). `org check` in any organization
 lists each grant on the organization's folder to a principal outside it (neither the
 break-glass account nor an identity in one of its projects), beside the leftover grants of
@@ -2885,7 +2898,7 @@ serve`, `org hostnames` and `org retire` refuse a root organization, since there
 nothing for them to act on; `org destroy` deletes the root project, and with it the
 secrets, the zones, the connection, the triggers, the identities and the state bucket,
 takes the creating identity's grants off the organization node and the billing account
-and its spend budget off the account, and deletes the folder, refused while a hosting organization is recorded as created
+and its spend budget, where one stands, off the account, and deletes the folder, refused while a hosting organization is recorded as created
 (destroyed first, in its own repository, and its entry taken out), so a root organization
 is destroyed once no domain is delegated to it; and `domain check` reads its domains and
 labels (bedrock domain, above). Handing a label onward is two pull requests: the hosting
@@ -3025,10 +3038,12 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    Account (GitHub prerequisites, below).
 4. In a terminal, as the break-glass account: `gcloud auth application-default login`,
    then `bedrock org bootstrap <dir> --prefix <prefix> --github-organization <login>
-   --monthly-budget <units>`, with the token in `GITHUB_TOKEN` or typed when asked, and
-   a browser for the three GitHub Apps. From here the root organization's two triggers
-   run on its repository, and the delegation of each domain is the customer's (`bedrock
-   domain check`).
+   [--monthly-budget <units>]`, with the token in `GITHUB_TOKEN` or typed when asked, and
+   a browser for the three GitHub Apps; `--monthly-budget` makes the spend budget on the
+   whole billing account, and is left out where another root organization on the same
+   billing account names one. From here the root organization's two triggers run on its
+   repository, and the delegation of each domain is the customer's (`bedrock domain
+   check`).
 5. In the Billing console, as the break-glass account, once per billing account: the
    billing export (standard usage cost, detailed usage cost and pricing), pointed at the
    dataset `billing` in the root project, which the bootstrap made; `bedrock org check`
@@ -3746,3 +3761,16 @@ the Go stage's toolchain, which reaches the image as the standard library inside
 binaries: a Go release that fixes a finding of severity high is taken up by a new digest of
 the Go image, in the template and in `goImage`. An application seeded earlier keeps its
 Dockerfile, which is its own, and moves a digest there by hand.
+
+The fixture applications under `internal/derive/testdata` are kept by hand and do not
+follow the framework. The `new application` workflow
+(`.github/workflows/new-application.yml`) is where a change to what `impulse new` writes
+that bedrock cannot read fails: on every pull request and on a push to master it makes two
+applications with the released `impulse`, at the version this module's `go.mod` requires,
+the application as the command makes it and one with file storage and two sites, and runs
+`bedrock render`, `bedrock check` and `bedrock migration check` in each with bedrock built
+from the commit. So it fails on the pull request that moves this module to an impulse
+release whose applications bedrock cannot read. Its commands are
+`.github/scripts/new-application.sh <directory>`, which runs anywhere `impulse`,
+`bedrock`, `go`, `bun` and `git` are on the path and a container can start (the generators
+start the Spanner emulator in one).

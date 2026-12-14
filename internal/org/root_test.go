@@ -57,6 +57,8 @@ func TestRootPlacementValidate(t *testing.T) {
 		{name: "no organization domain", mutate: func(p *Placement) { p.OrganizationDomain = "" }, wantErr: "organizationDomain is empty"},
 		{name: "no default branch", mutate: func(p *Placement) { p.GithubDefaultBranch = "" }, wantErr: "githubDefaultBranch is empty"},
 		{name: "a default branch that is not a name", mutate: func(p *Placement) { p.GithubDefaultBranch = "main: x" }, wantErr: `githubDefaultBranch "main: x" is not a branch name bedrock can write into a workflow and a trigger`},
+		{name: "no whole-account budget", mutate: func(p *Placement) { p.MonthlyBudget = 0 }},
+		{name: "a negative budget", mutate: func(p *Placement) { p.MonthlyBudget = -1 }, wantErr: "monthlyBudget -1 is not a positive whole number: a root organization names its spend budget on the whole billing account in whole units of the account's currency a month, or leaves monthlyBudget out and keeps none"},
 		{name: "an apps domain", mutate: func(p *Placement) { p.AppsDomain = "apps.imp.example" }, wantErr: "appsDomain is set, and a root organization has no use for it: it holds no application and no environment"},
 		{name: "a Spanner configuration", mutate: func(p *Placement) { p.Spanner.Config = "nam6" }, wantErr: "spanner.config is set, and a root organization has no use for it"},
 		{name: "the release app, its slug and its key's version", mutate: func(p *Placement) {
@@ -262,5 +264,22 @@ func TestValidateDraftNames(t *testing.T) {
 	}
 	if err := draft("main", "us-central1").ValidateDraft(); err != nil && (strings.Contains(err.Error(), branchRefusal) || strings.Contains(err.Error(), regionRefusal)) {
 		t.Errorf("ValidateDraft() with the branch main in us-central1 = %v, want no word about either", err)
+	}
+}
+
+// TestValidateDraftNoBudget: the placement the bootstrap drafts without --monthly-budget
+// names no spend budget on the whole billing account, and passes: a root organization may
+// leave it to another root organization on the same billing account.
+func TestValidateDraftNoBudget(t *testing.T) {
+	t.Parallel()
+
+	p := &Placement{
+		Kind: RootKind, Prefix: "imr", OrganizationDomain: "imp.example", OrganizationID: "123456789012", DirectoryCustomerID: "C0a1b2c3d",
+		BillingAccount: "000000-AAAAAA-BBBBBB", BreakGlassAccount: "break-glass@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
+		SourceRepo: "imr-root-infrastructure", Regions: []Region{{Name: "us-central1", Code: "uc1"}}, KeyOperators: []string{"group:key-operators@imp.example"},
+		Labels: map[string]string{"bedrock-lab": "true"}, BedrockVersion: "v0.4.0", BedrockSHA256: strings.Repeat("0", 64), Domains: map[string]Domain{"clientbay.example": {}},
+	}
+	if err := p.ValidateDraft(); err != nil {
+		t.Errorf("ValidateDraft() with no monthlyBudget = %v, want none", err)
 	}
 }

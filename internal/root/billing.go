@@ -1,7 +1,8 @@
 // billing.go is what the root organization keeps on the billing account and for its
-// reporting: the spend budgets, its own on the whole account and one per hosting
-// organization on its folder, and the dataset in the root project the billing export
-// lands in, whose tables say whether the export was pointed at it and still lands.
+// reporting: the spend budgets, its own on the whole account, where its placement names
+// one, and one per hosting organization on its folder, and the dataset in the root
+// project the billing export lands in, whose tables say whether the export was pointed at
+// it and still lands.
 
 package root
 
@@ -47,13 +48,16 @@ var exportNames = []string{"standard usage cost export", "detailed usage cost ex
 const usageTables = 2
 
 // budgetsSection makes the spend budgets the billing account lacks and brings one that
-// differs back: the root organization's own on every project of the account, and one
-// per hosting organization created, on its folder, with the amount its record names.
-// A budget is told by its display name; its amount, its folders and its thresholds are
-// compared. A run refused the read of the account's budgets (a plan trigger's, whose
-// runner holds nothing on the billing account) notes it and goes on.
+// differs back: the root organization's own on the whole account, where its placement
+// names one, and one per hosting organization created, on its folder, with the amount
+// its record names. A budget is told by its display name; its amount, its folders and
+// its thresholds are compared. A run refused the read of the account's budgets (a plan
+// trigger's, whose runner holds nothing on the billing account) notes it and goes on.
 func (e *engine) budgetsSection(ctx context.Context) error {
-	want := []org.Budget{e.d.TotalBudget()}
+	var want []org.Budget
+	if total, ok := e.d.TotalBudget(); ok {
+		want = append(want, total)
+	}
 	for _, record := range e.p.HostingOrganizations {
 		h, ok, err := e.hostingRecord(record)
 		if err != nil {

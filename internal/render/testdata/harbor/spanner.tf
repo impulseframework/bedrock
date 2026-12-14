@@ -5,7 +5,7 @@
 # instance (2-env output spanner_instance: tst's own, or the shared spn
 # instance for stg and prd). GoogleSQL dialect, as the migrations under
 # schema/migrations are written. No schema here: the migrations own it, run
-# by the pipeline on the build worker (pkg/deploy MigrateSchema, the release's own
+# by the pipeline on the build worker (the framework's deployment.MigrateSchema, the release's own
 # migrate command) as the deploy identity.
 #
 # Modeled on CCC's reference deployment. Deletion protection in
@@ -104,7 +104,7 @@ resource "google_spanner_database_iam_member" "jobs_user" {
   }
 }
 
-# DDL, for the migrations (pkg/deploy MigrateSchema), which the pipeline runs on
+# DDL, for the migrations (the framework's deployment.MigrateSchema), which the pipeline runs on
 # the build worker as the deploy identity from 2-env: database admin on this
 # database only, never on a shared one, and nothing on the instance. The grant
 # is a member of the database's own policy, so the database's name bounds it

@@ -1071,6 +1071,29 @@ func TestEngineBudgets(t *testing.T) {
 	}
 }
 
+// TestEngineNoTotalBudget: a root organization whose placement names no monthlyBudget
+// keeps no spend budget on the whole billing account, and still makes and keeps a created
+// hosting organization's on its folder.
+func TestEngineNoTotalBudget(t *testing.T) {
+	t.Parallel()
+
+	const account = "012345-6789AB-CDEF01"
+	w := newWorld(t)
+	w.p.MonthlyBudget = 0
+	report, _ := w.run(t, root.Check, false)
+	if total := `budgets: makes the spend budget "imr billing account"`; slices.ContainsFunc(whats(report), func(s string) bool { return strings.HasPrefix(s, total) }) {
+		t.Errorf("changes = %v, want none that begins %q", whats(report), total)
+	}
+	containsAll(t, whats(report), `budgets: makes the spend budget "imp organization" on billing account 012345-6789AB-CDEF01: 500 a month in the account's currency on folder 123456789012345, with alerts at 50, 90 and 100 percent of it to the account's administrators and users`)
+	w.run(t, root.Apply, true)
+	if made := w.fake.SpendBudgets[account]; len(made) != 1 || made[0].DisplayName != "imp organization" {
+		t.Fatalf("budgets made = %+v, want the hosting organization's alone", made)
+	}
+	if clean, out := w.run(t, root.Check, false); !clean.Clean() {
+		t.Errorf("the check after the apply is not clean:\n%s\nchanges: %v", out, whats(clean))
+	}
+}
+
 // TestEngineBillingExport: the dataset the billing export lands in is made when missing
 // (and nothing is looked for in it that run), then the three exports' tables are looked
 // for: one missing, or a usage table unwritten for days, is a finding.
