@@ -2880,7 +2880,9 @@ the hand-off. No grant is given by hand in between. A created organization is le
 the pull request what its merge creates. Left by hand, after the creation: the role groups
 as the hosting README says; its spend budget the creation made
 on its folder from its record (`monthlyBudget`), and the root organization's apply keeps it
-beside its own on the whole billing account, with the billing export's dataset in the root
+beside its own on the whole billing account, which a root organization names or leaves out
+(`monthlyBudget` in its `placement.json`: a billing account that several root organizations
+share is watched whole by the one that names it), with the billing export's dataset in the root
 project (the root `README.md`, "Spend budgets and the billing export"). `org check` in any organization
 lists each grant on the organization's folder to a principal outside it (neither the
 break-glass account nor an identity in one of its projects), beside the leftover grants of
@@ -2896,7 +2898,7 @@ serve`, `org hostnames` and `org retire` refuse a root organization, since there
 nothing for them to act on; `org destroy` deletes the root project, and with it the
 secrets, the zones, the connection, the triggers, the identities and the state bucket,
 takes the creating identity's grants off the organization node and the billing account
-and its spend budget off the account, and deletes the folder, refused while a hosting organization is recorded as created
+and its spend budget, where one stands, off the account, and deletes the folder, refused while a hosting organization is recorded as created
 (destroyed first, in its own repository, and its entry taken out), so a root organization
 is destroyed once no domain is delegated to it; and `domain check` reads its domains and
 labels (bedrock domain, above). Handing a label onward is two pull requests: the hosting
@@ -3036,10 +3038,12 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    Account (GitHub prerequisites, below).
 4. In a terminal, as the break-glass account: `gcloud auth application-default login`,
    then `bedrock org bootstrap <dir> --prefix <prefix> --github-organization <login>
-   --monthly-budget <units>`, with the token in `GITHUB_TOKEN` or typed when asked, and
-   a browser for the three GitHub Apps. From here the root organization's two triggers
-   run on its repository, and the delegation of each domain is the customer's (`bedrock
-   domain check`).
+   [--monthly-budget <units>]`, with the token in `GITHUB_TOKEN` or typed when asked, and
+   a browser for the three GitHub Apps; `--monthly-budget` makes the spend budget on the
+   whole billing account, and is left out where another root organization on the same
+   billing account names one. From here the root organization's two triggers run on its
+   repository, and the delegation of each domain is the customer's (`bedrock domain
+   check`).
 5. In the Billing console, as the break-glass account, once per billing account: the
    billing export (standard usage cost, detailed usage cost and pricing), pointed at the
    dataset `billing` in the root project, which the bootstrap made; `bedrock org check`
