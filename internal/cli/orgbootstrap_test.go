@@ -215,8 +215,46 @@ func TestOrgBootstrap(t *testing.T) {
 	}
 }
 
-// TestOrgBootstrapPrompts: at a terminal, the prefix, the GitHub organization and the
-// spend budget are asked for, and the token is typed without echo.
+// TestOrgBootstrapNoBudget: with no terminal and no --monthly-budget, the bootstrap
+// finishes, and the root organization names no spend budget on the whole billing account
+// and keeps none.
+func TestOrgBootstrapNoBudget(t *testing.T) {
+	// No t.Parallel(): the Bot Account's token is read from the process environment.
+	t.Setenv(github.TokenEnv, "test-token")
+	d, fake, _, brought := bootstrapWorld(t)
+	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
+	out, err := execute(d, "", append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--no-browser"}, brought...)...)
+	if err != nil {
+		t.Fatalf("org bootstrap = %v; printed:\n%s", err, out)
+	}
+	if !strings.Contains(out, "Bootstrapped the imr root organization as bedrock@imp.example") {
+		t.Errorf("printed:\n%s\nwant the bootstrap finished", out)
+	}
+	assertNoBudgetNamed(t, dir)
+	for _, b := range fake.SpendBudgets["012345-6789AB-CDEF01"] {
+		if b.DisplayName == org.TotalBudgetName("imr") {
+			t.Errorf("the billing account holds the budget %+v, want none named %q", b, org.TotalBudgetName("imr"))
+		}
+	}
+}
+
+// assertNoBudgetNamed fails the test when the placement.json the bootstrap wrote in dir
+// names a monthlyBudget.
+func assertNoBudgetNamed(t *testing.T, dir string) {
+	t.Helper()
+
+	written, err := os.ReadFile(filepath.Join(dir, "placement.json"))
+	if err != nil {
+		t.Fatalf("the placement the bootstrap wrote: %v", err)
+	}
+	if strings.Contains(string(written), `"monthlyBudget"`) {
+		t.Errorf("the placement the bootstrap wrote names a monthlyBudget:\n%s", written)
+	}
+}
+
+// TestOrgBootstrapPrompts: at a terminal, the prefix and the GitHub organization are
+// asked for and the token is typed without echo; the spend budget is not asked for, and
+// with no --monthly-budget the root organization names none.
 func TestOrgBootstrapPrompts(t *testing.T) {
 	t.Setenv(github.TokenEnv, "")
 	d, _, _, brought := bootstrapWorld(t)
@@ -227,14 +265,13 @@ func TestOrgBootstrapPrompts(t *testing.T) {
 		return []byte("test-token\n"), nil
 	}
 	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
-	out, err := execute(d, "imr\nimp-example\n1500\n", append([]string{"org", "bootstrap", dir, "--no-browser"}, brought...)...)
+	out, err := execute(d, "imr\nimp-example\n", append([]string{"org", "bootstrap", dir, "--no-browser"}, brought...)...)
 	if err != nil {
 		t.Fatalf("org bootstrap = %v; printed:\n%s", err, out)
 	}
 	for _, want := range []string{
 		"The prefix the root organization's names start with (2 to 4 lowercase characters, a letter first):",
 		"The GitHub organization's login (the Bot Account is an owner of it):",
-		"The spend budget on the whole billing account, in whole units of its currency a month",
 		"The GitHub Bot Account's token (a classic personal access token; it goes into Secret Manager and nowhere else): ",
 		"Bootstrapped the imr root organization as bedrock@imp.example",
 	} {
@@ -242,6 +279,10 @@ func TestOrgBootstrapPrompts(t *testing.T) {
 			t.Errorf("printed:\n%s\nwant it to contain %q", out, want)
 		}
 	}
+	if absent := "The spend budget on the whole billing account"; strings.Contains(out, absent) {
+		t.Errorf("printed:\n%s\nwant no question about the spend budget (%q)", out, absent)
+	}
+	assertNoBudgetNamed(t, dir)
 }
 
 // TestOrgBootstrapRefusals: what the command refuses before anything is made, and why.

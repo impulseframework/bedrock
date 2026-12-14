@@ -1,9 +1,10 @@
 // budget.go is the spend budget a placement names: a hosting organization's on its own
 // folder, made by the root organization's creation, and a root organization's on the
-// whole billing account, made by the bootstrap; both kept by the root organization's apply,
-// with alerts at half, nine tenths and the whole of the amount to the billing account's
-// administrators and users, which is whom Cloud Billing mails when a budget names no
-// channel. A budget sends alerts and stops nothing.
+// whole billing account, where its placement names one, made by the bootstrap or by the
+// apply; both kept by the root organization's apply, with alerts at half, nine tenths
+// and the whole of the amount to the billing account's administrators and users, which
+// is whom Cloud Billing mails when a budget names no channel. A budget sends alerts and
+// stops nothing.
 
 package org
 
@@ -55,8 +56,8 @@ func HostingBudget(prefix string, units int64, folder string) Budget {
 	return Budget{DisplayName: HostingBudgetName(prefix), Units: units, Ancestors: []string{"folders/" + folder}, Thresholds: slices.Clone(BudgetThresholds)}
 }
 
-// TotalBudget is a root organization's budget: the amount its placement names, on every
-// project of the billing account.
+// TotalBudget is a root organization's budget, where its placement names one: the amount
+// it names, on every project of the billing account.
 func TotalBudget(prefix string, units int64) Budget {
 	return Budget{DisplayName: TotalBudgetName(prefix), Units: units, Thresholds: slices.Clone(BudgetThresholds)}
 }

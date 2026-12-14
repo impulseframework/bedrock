@@ -92,6 +92,7 @@ func TestPlacementValidate(t *testing.T) {
 		{name: "a long prefix", mutate: func(p *Placement) { p.Prefix = "impulse" }, wantErr: "prefix"},
 		{name: "no organization domain", mutate: func(p *Placement) { p.OrganizationDomain = " " }, wantErr: "organizationDomain is empty"},
 		{name: "no billing account", mutate: func(p *Placement) { p.BillingAccount = "" }, wantErr: "billingAccount is empty"},
+		{name: "no spend budget", mutate: func(p *Placement) { p.MonthlyBudget = 0 }, wantErr: "monthlyBudget is missing or not positive: the spend budget on its folder, in whole units of the billing account's currency a month, which the root organization makes and keeps"},
 		{name: "one region", mutate: func(p *Placement) { p.Regions = p.Regions[:1] }, wantErr: "regions has 1"},
 		{name: "a long region code", mutate: func(p *Placement) { p.Regions[0].Code = "central" }, wantErr: "three-character code"},
 		{name: "a contact domain without @", mutate: func(p *Placement) { p.ContactDomains = []string{"example.com"} }, wantErr: "@<domain>"},

@@ -2152,7 +2152,7 @@ func destroyWarning(p *org.Placement, registered []string) string {
 	if p.IsRoot() {
 		fmt.Fprintf(&b, "bedrock org destroy deletes the root project of the %s root organization, and with it everything the bootstrap and the applies made:\n\n", p.Prefix)
 		fmt.Fprintf(&b, "  %s (%s): %s\n", p.RootProject(), org.RootProjectKey, rootProjectContents)
-		fmt.Fprintf(&b, "\nAlso gone: the folder, the spend budget %q on the billing account, and the creating identity's grants at the organization node and on the billing account. The repository stays on GitHub with its code, pull requests, settings and ruleset, and the three GitHub Apps stay installed.\n", org.TotalBudgetName(p.Prefix))
+		fmt.Fprintf(&b, "\nAlso gone: the folder, the spend budget %q on the billing account where one stands, and the creating identity's grants at the organization node and on the billing account. The repository stays on GitHub with its code, pull requests, settings and ruleset, and the three GitHub Apps stay installed.\n", org.TotalBudgetName(p.Prefix))
 		b.WriteString("\nGoogle keeps a deleted project for 30 days, in which the console can restore it; its id never returns after. Nothing here is undone by bedrock.\n\n")
 
 		return b.String()
@@ -2219,7 +2219,7 @@ func destroyJournalLine(p *org.Placement, keepNet bool, now time.Time) string {
 		return fmt.Sprintf("- %s: bedrock org destroy took the root organization's keeping off GitHub: the release app's credentials, the organization's ruleset on version tags, the infrastructure app's key in this repository's environment and the plan its ruleset required. The repositories and the apps stay.\n", now.Format("2006-01-02 15:04Z"))
 	}
 	if p.IsRoot() {
-		return fmt.Sprintf("- %s: bedrock org destroy deleted the root organization's root project (%s) and folder, its zones deleted ahead of it (their name servers free at once) and its spend budget off the billing account: Google holds the project for 30 days, its id never returns. The GitHub repository and the apps stay.\n", now.Format("2006-01-02 15:04Z"), p.RootProject())
+		return fmt.Sprintf("- %s: bedrock org destroy deleted the root organization's root project (%s) and folder, its zones deleted ahead of it (their name servers free at once) and its spend budget, where one stood, off the billing account: Google holds the project for 30 days, its id never returns. The GitHub repository and the apps stay.\n", now.Format("2006-01-02 15:04Z"), p.RootProject())
 	}
 	var ids []string
 	for _, key := range destroyedProjectKeys(p) {
