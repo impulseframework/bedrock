@@ -3770,6 +3770,19 @@ binaries: a Go release that fixes a finding of severity high is taken up by a ne
 the Go image, in the template and in `goImage`. An application seeded earlier keeps its
 Dockerfile, which is its own, and moves a digest there by hand.
 
+The images the pipeline's and the triggers' steps run in are named by digest too
+(`gcloudImage`, `dockerImage` and `openTofuImage` in `internal/render/view.go`; the
+first and the last are restated in `internal/org/steps.go`, and a test holds the two
+files together): Google's `gcr.io/cloud-builders/gcloud` and
+`gcr.io/cloud-builders/docker`, each at the digest its `latest` tag had when it was
+read, and `ghcr.io/opentofu/opentofu` at the digest of the tag of the version
+`internal/org/templates/.opentofu-version.tmpl` names. Each is the tag's own digest (the
+`skopeo` command above, piped to `sha256sum`). Nothing moves them but a change to those
+constants, then `-update` for the goldens of `internal/render` and `internal/org`. The
+OpenTofu digest moves with its version. Google's two sit beside the Go and Node pins: a
+change that moves any of the pins moves them too, to the digests their tags have that
+day.
+
 The fixture applications under `internal/derive/testdata` are kept by hand and do not
 follow the framework. The `new application` workflow
 (`.github/workflows/new-application.yml`) is where a change to what `impulse new` writes

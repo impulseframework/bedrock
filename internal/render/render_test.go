@@ -1378,6 +1378,34 @@ func TestGoImage(t *testing.T) {
 	}
 }
 
+// TestStepImagesByDigest holds every image a step runs in to a digest: a name by tag runs
+// whatever the tag names on the day the step runs, and not the image this bedrock was
+// released with.
+func TestStepImagesByDigest(t *testing.T) {
+	t.Parallel()
+
+	byDigest := regexp.MustCompile(`^[a-z0-9./-]+@sha256:[0-9a-f]{64}$`)
+	tests := []struct {
+		name  string
+		image string
+	}{
+		{name: "gcloudImage", image: gcloudImage},
+		{name: "openTofuImage", image: openTofuImage},
+		{name: "dockerImage", image: dockerImage},
+		{name: "nodeImage", image: nodeImage},
+		{name: "goImage", image: goImage},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if !byDigest.MatchString(tt.image) {
+				t.Errorf("%s is %q, named by tag: a bedrock release pins the digest its tag has that day (<name>@sha256:<digest>)", tt.name, tt.image)
+			}
+		})
+	}
+}
+
 // seedImageWorkflow is the workflow of this repository that scans what the seeded
 // Dockerfile's last stage is built on, and seedBaseTag the local name it scans it under.
 const (

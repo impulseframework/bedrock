@@ -240,7 +240,7 @@ resource "google_cloudbuild_trigger" "stack" {
   build {
     step {
       id         = "FetchBedrock"
-      name       = "gcr.io/cloud-builders/gcloud"
+      name       = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
       entrypoint = "python3"
       args       = ["-c", local.stack_fetch_bedrock, "/builder/home", "https://github.com", "https://github.com/impulseframework/bedrock.git", "infrastructure/placement.json"]
       timeout    = "300s"
@@ -257,7 +257,7 @@ resource "google_cloudbuild_trigger" "stack" {
 
     step {
       id         = "Check"
-      name       = "ghcr.io/opentofu/opentofu:1.12.6"
+      name       = "ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f"
       entrypoint = "/builder/home/bedrock"
       args       = ["check"]
       timeout    = "600s"
@@ -265,7 +265,7 @@ resource "google_cloudbuild_trigger" "stack" {
 
     step {
       id         = "StackAction"
-      name       = "ghcr.io/opentofu/opentofu:1.12.6"
+      name       = "ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f"
       entrypoint = "/builder/home/bedrock"
       args       = ["deploy", "stack", "$_STACK_ACTION"]
       env        = local.stack_build_env

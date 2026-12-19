@@ -394,7 +394,7 @@ resource "google_cloudbuild_trigger" "check" {
 
     step {
       id         = "FetchBedrock"
-      name       = "gcr.io/cloud-builders/gcloud"
+      name       = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
       entrypoint = "bash"
       args       = ["-c", local.fetch_bedrock]
       timeout    = "300s"
@@ -412,7 +412,7 @@ resource "google_cloudbuild_trigger" "check" {
     # The committed stack and pipeline against the code, in the checkout.
     step {
       id         = "CheckStack"
-      name       = "gcr.io/cloud-builders/gcloud"
+      name       = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
       entrypoint = "/builder/home/bedrock"
       args       = ["check"]
       timeout    = "600s"
@@ -423,7 +423,7 @@ resource "google_cloudbuild_trigger" "check" {
     # with the patch release and window previews.
     step {
       id         = "PlanEnvironments"
-      name       = "ghcr.io/opentofu/opentofu:1.12.6"
+      name       = "ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f"
       entrypoint = "/builder/home/bedrock"
       args       = ["deploy", "plan-environments"]
       env        = local.build_env
@@ -433,7 +433,7 @@ resource "google_cloudbuild_trigger" "check" {
     # The pull request's own stack applied again when it has a preview.
     step {
       id         = "RefreshPullRequestStack"
-      name       = "ghcr.io/opentofu/opentofu:1.12.6"
+      name       = "ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f"
       entrypoint = "/builder/home/bedrock"
       args       = ["deploy", "pr-stack", "--if-exists"]
       env        = local.build_env
@@ -493,7 +493,7 @@ resource "google_cloudbuild_trigger" "pr_stack" {
 
     step {
       id         = "FetchBedrock"
-      name       = "gcr.io/cloud-builders/gcloud"
+      name       = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
       entrypoint = "bash"
       args       = ["-c", local.fetch_bedrock]
       timeout    = "300s"
@@ -510,7 +510,7 @@ resource "google_cloudbuild_trigger" "pr_stack" {
 
     step {
       id         = "CheckStack"
-      name       = "gcr.io/cloud-builders/gcloud"
+      name       = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
       entrypoint = "/builder/home/bedrock"
       args       = ["check"]
       timeout    = "600s"
@@ -520,7 +520,7 @@ resource "google_cloudbuild_trigger" "pr_stack" {
     # and the outputs object for the preview build.
     step {
       id         = "ApplyPullRequestStack"
-      name       = "ghcr.io/opentofu/opentofu:1.12.6"
+      name       = "ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f"
       entrypoint = "/builder/home/bedrock"
       args       = ["deploy", "pr-stack"]
       env        = local.build_env
@@ -587,7 +587,7 @@ resource "google_cloudbuild_trigger" "release" {
 
     step {
       id         = "FetchBedrock"
-      name       = "gcr.io/cloud-builders/gcloud"
+      name       = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
       entrypoint = "bash"
       args       = ["-c", local.fetch_bedrock]
       timeout    = "300s"
