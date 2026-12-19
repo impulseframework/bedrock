@@ -758,26 +758,30 @@ func TestEngineListedApps(t *testing.T) {
 		},
 		{
 			name: "a declared permission the record lacks",
-			seed: func(w *githubWorld) { delete(w.srv.PublicApps[infrastructure].Permissions, org.PermissionOrgSecrets) },
+			seed: func(w *githubWorld) {
+				delete(w.srv.PublicApps[infrastructure].Permissions, github.PermissionOrgSecrets)
+			},
 			want: []string{"the infrastructure app lacks the Secrets (organization) permission (write): add it on the app's settings page (Permissions & events), then accept the new permission on the organization's installation of the app (the organization's settings, GitHub Apps)"},
 		},
 		{
 			name: "a declared permission held at a lower level",
-			seed: func(w *githubWorld) { w.srv.PublicApps[release].Permissions[org.PermissionContents] = org.LevelRead },
+			seed: func(w *githubWorld) {
+				w.srv.PublicApps[release].Permissions[github.PermissionContents] = github.LevelRead
+			},
 			want: []string{"the release app holds the Contents permission as read, not write: raise it on the app's settings page (Permissions & events), then accept the new permission on the organization's installation of the app (the organization's settings, GitHub Apps)"},
 		},
 		{
 			name: "a permission the declaration does not name",
 			seed: func(w *githubWorld) {
-				w.srv.PublicApps[release].Permissions[org.PermissionDeployments] = org.LevelWrite
+				w.srv.PublicApps[release].Permissions[github.PermissionDeployments] = github.LevelWrite
 			},
 			want: []string{"the release app holds the Deployments permission (write), which it does not need: take it off on the app's settings page"},
 		},
 		{
 			name: "both apps differ",
 			seed: func(w *githubWorld) {
-				delete(w.srv.PublicApps[infrastructure].Permissions, org.PermissionEnvironments)
-				w.srv.PublicApps[release].Permissions[org.PermissionActions] = org.LevelRead
+				delete(w.srv.PublicApps[infrastructure].Permissions, github.PermissionEnvironments)
+				w.srv.PublicApps[release].Permissions[github.PermissionActions] = github.LevelRead
 			},
 			want: []string{
 				"the infrastructure app lacks the Environments permission (write): add it on the app's settings page (Permissions & events), then accept the new permission on the organization's installation of the app (the organization's settings, GitHub Apps)",
@@ -824,7 +828,7 @@ func TestEngineListedAppsNotListed(t *testing.T) {
 	t.Parallel()
 
 	w := bootstrapped(t, libraryPlacement(t))
-	w.srv.PublicApps["imf-example-release"].Permissions[org.PermissionDeployments] = org.LevelWrite
+	w.srv.PublicApps["imf-example-release"].Permissions[github.PermissionDeployments] = github.LevelWrite
 	clients := w.refusing(t, map[string]int{"GET /orgs/imf-example/installations": http.StatusForbidden})
 	var out bytes.Buffer
 	report, err := root.Run(context.Background(), clients, &root.Request{Placement: w.p, Mode: root.Check, GitHubToken: "test-token"}, &out)

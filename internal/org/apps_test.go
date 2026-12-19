@@ -22,7 +22,7 @@ func TestAppManifests(t *testing.T) {
 	var names []string
 	for _, m := range manifests {
 		names = append(names, m.Name)
-		if m.Permissions[PermissionMetadata] != LevelRead {
+		if m.Permissions[github.PermissionMetadata] != github.LevelRead {
 			t.Errorf("%s declares no Metadata read, which GitHub gives every app", m.Name)
 		}
 		if m.Description == "" || !strings.HasPrefix(m.Description, "bedrock's "+string(m.Role)+" app") {
@@ -34,16 +34,16 @@ func TestAppManifests(t *testing.T) {
 	}
 	infra := p.AppManifest(InfrastructureApp)
 	wantInfra := map[string]string{
-		PermissionActions: LevelRead, PermissionAdministration: LevelWrite, PermissionContents: LevelWrite, PermissionMetadata: LevelRead, PermissionPullRequests: LevelWrite,
-		PermissionOrgAdmin: LevelWrite, PermissionOrgVariables: LevelWrite, PermissionOrgRunners: LevelWrite,
+		github.PermissionActions: github.LevelRead, github.PermissionAdministration: github.LevelWrite, github.PermissionContents: github.LevelWrite, github.PermissionMetadata: github.LevelRead, github.PermissionPullRequests: github.LevelWrite,
+		github.PermissionOrgAdmin: github.LevelWrite, github.PermissionOrgVariables: github.LevelWrite, github.PermissionOrgRunners: github.LevelWrite,
 	}
 	if diff := cmp.Diff(wantInfra, infra.Permissions); diff != "" {
 		t.Errorf("the infrastructure app's permissions mismatch (-want +got):\n%s", diff)
 	}
-	if got := p.AppManifest(DeployerApp).Permissions; got[PermissionContents] != "" || got[PermissionChecks] != LevelWrite || got[PermissionDeployments] != LevelWrite {
+	if got := p.AppManifest(DeployerApp).Permissions; got[github.PermissionContents] != "" || got[github.PermissionChecks] != github.LevelWrite || got[github.PermissionDeployments] != github.LevelWrite {
 		t.Errorf("the deployer app's permissions = %v", got)
 	}
-	if got := p.AppManifest(ReleaseApp).Permissions; got[PermissionContents] != LevelWrite || got[PermissionAdministration] != "" {
+	if got := p.AppManifest(ReleaseApp).Permissions; got[github.PermissionContents] != github.LevelWrite || got[github.PermissionAdministration] != "" {
 		t.Errorf("the release app's permissions = %v", got)
 	}
 
@@ -140,7 +140,7 @@ func TestAppManifestVerify(t *testing.T) {
 	m := p.AppManifest(DeployerApp)
 	declared := func() *github.App {
 		return &github.App{ID: 5080800, Name: "imp-example-deployer", Owner: github.Account{Login: "imp-example", Type: "Organization"}, Permissions: map[string]string{
-			PermissionChecks: LevelWrite, PermissionDeployments: LevelWrite, PermissionIssues: LevelWrite, PermissionMetadata: LevelRead, PermissionPullRequests: LevelWrite,
+			github.PermissionChecks: github.LevelWrite, github.PermissionDeployments: github.LevelWrite, github.PermissionIssues: github.LevelWrite, github.PermissionMetadata: github.LevelRead, github.PermissionPullRequests: github.LevelWrite,
 		}}
 	}
 	installed := []github.Installation{{ID: 1, AppID: 5080800, Account: github.Account{Login: "imp-example", Type: "Organization"}, RepositorySelection: github.AllRepositories}}
@@ -166,9 +166,9 @@ func TestAppManifestVerify(t *testing.T) {
 			name: "a permission lacking, one too low and one beyond the declaration",
 			app: func() *github.App {
 				a := declared()
-				delete(a.Permissions, PermissionDeployments)
-				a.Permissions[PermissionIssues] = LevelRead
-				a.Permissions[PermissionOrgAdmin] = LevelWrite
+				delete(a.Permissions, github.PermissionDeployments)
+				a.Permissions[github.PermissionIssues] = github.LevelRead
+				a.Permissions[github.PermissionOrgAdmin] = github.LevelWrite
 
 				return a
 			},

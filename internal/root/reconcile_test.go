@@ -320,8 +320,8 @@ func TestEngineFindings(t *testing.T) {
 	project := w.p.Projects[org.RootProjectKey]
 	delete(w.p.Domains, "zones.imp.example")
 	deployer := w.srv.Apps[w.p.GithubDeployerAppID]
-	delete(deployer.Record.Permissions, org.PermissionDeployments)
-	deployer.Record.Permissions[org.PermissionContents] = org.LevelWrite
+	delete(deployer.Record.Permissions, github.PermissionDeployments)
+	deployer.Record.Permissions[github.PermissionContents] = github.LevelWrite
 	w.p.GithubReleaseKeyVersion = ""
 
 	report, _ := w.run(t, root.Check, false)

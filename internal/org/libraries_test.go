@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/impulseframework/bedrock/internal/github"
 )
 
 // noCloudRoot is a root organization without a cloud: the GitHub organization, its two
@@ -153,8 +155,8 @@ func TestAppsFollowThePlacement(t *testing.T) {
 	}
 
 	base := rootPlacement(t).AppManifest(InfrastructureApp).Permissions
-	wantLibraries := map[string]string{PermissionOrgSecrets: LevelWrite, PermissionChecks: LevelRead}
-	wantNoCloud := map[string]string{PermissionOrgSecrets: LevelWrite, PermissionChecks: LevelRead, PermissionWorkflows: LevelWrite, PermissionEnvironments: LevelWrite, PermissionIssues: LevelWrite}
+	wantLibraries := map[string]string{github.PermissionOrgSecrets: github.LevelWrite, github.PermissionChecks: github.LevelRead}
+	wantNoCloud := map[string]string{github.PermissionOrgSecrets: github.LevelWrite, github.PermissionChecks: github.LevelRead, github.PermissionWorkflows: github.LevelWrite, github.PermissionEnvironments: github.LevelWrite, github.PermissionIssues: github.LevelWrite}
 	if diff := cmp.Diff(wantLibraries, added(base, withLibrary.AppManifest(InfrastructureApp).Permissions)); diff != "" {
 		t.Errorf("the infrastructure app of a root with a cloud and a library adds (-want +got):\n%s", diff)
 	}
@@ -166,7 +168,7 @@ func TestAppsFollowThePlacement(t *testing.T) {
 		t.Errorf("the infrastructure app's description without a cloud = %q", infra.Description)
 	}
 	releaseBase := rootPlacement(t).AppManifest(ReleaseApp).Permissions
-	if diff := cmp.Diff(map[string]string{PermissionWorkflows: LevelWrite}, added(releaseBase, noCloudRoot().AppManifest(ReleaseApp).Permissions)); diff != "" {
+	if diff := cmp.Diff(map[string]string{github.PermissionWorkflows: github.LevelWrite}, added(releaseBase, noCloudRoot().AppManifest(ReleaseApp).Permissions)); diff != "" {
 		t.Errorf("the release app of a root with libraries adds (-want +got):\n%s", diff)
 	}
 	if got := added(base, testPlacement(t).AppManifest(InfrastructureApp).Permissions); len(got) != 0 {

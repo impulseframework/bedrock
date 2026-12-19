@@ -52,7 +52,7 @@ func (e *engine) releaseSecrets(ctx context.Context) error {
 // there is none to take out.
 func (e *engine) holdSecretsFinding() {
 	m := e.p.AppManifest(org.InfrastructureApp)
-	held := []string{m.Unneeded(org.PermissionOrgSecrets, org.LevelRead), m.Unneeded(org.PermissionOrgSecrets, org.LevelWrite)}
+	held := []string{m.Unneeded(github.PermissionOrgSecrets, github.LevelRead), m.Unneeded(github.PermissionOrgSecrets, github.LevelWrite)}
 	e.report.Findings = slices.DeleteFunc(e.report.Findings, func(f string) bool {
 		return slices.Contains(held, f)
 	})
@@ -169,7 +169,7 @@ func (e *engine) refusedSecrets(err error) error {
 	if !github.NotAccessible(err) {
 		return err
 	}
-	if _, declared := e.p.AppManifest(org.InfrastructureApp).Permissions[org.PermissionOrgSecrets]; !declared {
+	if _, declared := e.p.AppManifest(org.InfrastructureApp).Permissions[github.PermissionOrgSecrets]; !declared {
 		return nil
 	}
 

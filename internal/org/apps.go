@@ -41,28 +41,6 @@ const (
 // AppRoles are the three apps, in the order the bootstrap makes them.
 var AppRoles = []AppRole{InfrastructureApp, DeployerApp, ReleaseApp}
 
-// GitHub's names of the permissions the apps hold, as the app's own record and a
-// manifest carry them, and the two levels.
-const (
-	PermissionActions        = "actions"
-	PermissionAdministration = "administration"
-	PermissionChecks         = "checks"
-	PermissionContents       = "contents"
-	PermissionDeployments    = "deployments"
-	PermissionEnvironments   = "environments"
-	PermissionIssues         = "issues"
-	PermissionMetadata       = "metadata"
-	PermissionPullRequests   = "pull_requests"
-	PermissionWorkflows      = "workflows"
-	PermissionOrgAdmin       = "organization_administration"
-	PermissionOrgVariables   = "organization_actions_variables"
-	PermissionOrgRunners     = "organization_self_hosted_runners"
-	PermissionOrgSecrets     = "organization_secrets"
-
-	LevelRead  = "read"
-	LevelWrite = "write"
-)
-
 // maxAppNameLength is GitHub's limit on an app's name.
 const maxAppNameLength = 34
 
@@ -82,33 +60,33 @@ var appPermissions = map[AppRole]map[string]string{
 	InfrastructureApp: {
 		// 1-org's GitHub provider reads a repository's environments and their branch
 		// policies on Actions and writes them, with the rulesets, on Administration.
-		PermissionActions:        LevelRead,
-		PermissionAdministration: LevelWrite,
+		github.PermissionActions:        github.LevelRead,
+		github.PermissionAdministration: github.LevelWrite,
 		// The root organization's apply pushes a created organization's render, and
 		// opens the hand-off pull request in the root repository from the branch it
 		// pushed there (GitHub resolves the pull request's head through Contents).
-		PermissionContents:     LevelWrite,
-		PermissionMetadata:     LevelRead,
-		PermissionPullRequests: LevelWrite,
+		github.PermissionContents:     github.LevelWrite,
+		github.PermissionMetadata:     github.LevelRead,
+		github.PermissionPullRequests: github.LevelWrite,
 		// The organization's runner group, hosted runner and CI_LARGE_RUNNER variable,
 		// the repositories it creates, and the organization's policy on immutable
 		// releases, which the root organization's apply sets to every repository.
-		PermissionOrgAdmin:     LevelWrite,
-		PermissionOrgVariables: LevelWrite,
-		PermissionOrgRunners:   LevelWrite,
+		github.PermissionOrgAdmin:     github.LevelWrite,
+		github.PermissionOrgVariables: github.LevelWrite,
+		github.PermissionOrgRunners:   github.LevelWrite,
 	},
 	DeployerApp: {
-		PermissionChecks:       LevelWrite,
-		PermissionDeployments:  LevelWrite,
-		PermissionIssues:       LevelWrite,
-		PermissionMetadata:     LevelRead,
-		PermissionPullRequests: LevelWrite,
+		github.PermissionChecks:       github.LevelWrite,
+		github.PermissionDeployments:  github.LevelWrite,
+		github.PermissionIssues:       github.LevelWrite,
+		github.PermissionMetadata:     github.LevelRead,
+		github.PermissionPullRequests: github.LevelWrite,
 	},
 	ReleaseApp: {
-		PermissionContents:     LevelWrite,
-		PermissionIssues:       LevelWrite,
-		PermissionMetadata:     LevelRead,
-		PermissionPullRequests: LevelWrite,
+		github.PermissionContents:     github.LevelWrite,
+		github.PermissionIssues:       github.LevelWrite,
+		github.PermissionMetadata:     github.LevelRead,
+		github.PermissionPullRequests: github.LevelWrite,
 	},
 }
 
@@ -118,8 +96,8 @@ var appPermissions = map[AppRole]map[string]string{
 // library's latest pull request reported; the release app pushes a release branch that
 // carries the repository's workflow files as the default branch has them since.
 var libraryPermissions = map[AppRole]map[string]string{
-	InfrastructureApp: {PermissionOrgSecrets: LevelWrite, PermissionChecks: LevelRead},
-	ReleaseApp:        {PermissionWorkflows: LevelWrite},
+	InfrastructureApp: {github.PermissionOrgSecrets: github.LevelWrite, github.PermissionChecks: github.LevelRead},
+	ReleaseApp:        {github.PermissionWorkflows: github.LevelWrite},
 }
 
 // noCloudPermissions are what the infrastructure app holds beyond those in a root
@@ -127,7 +105,7 @@ var libraryPermissions = map[AppRole]map[string]string{
 // pushes that workflow file with the first commit, seals its own key into the secret of
 // the root repository's environment, and keeps the one issue the weekly check reports its
 // findings in.
-var noCloudPermissions = map[string]string{PermissionWorkflows: LevelWrite, PermissionEnvironments: LevelWrite, PermissionIssues: LevelWrite}
+var noCloudPermissions = map[string]string{github.PermissionWorkflows: github.LevelWrite, github.PermissionEnvironments: github.LevelWrite, github.PermissionIssues: github.LevelWrite}
 
 // noCloudInfrastructureDescription is the infrastructure app's description in a root
 // organization without a cloud, where its key is a GitHub secret.
@@ -302,9 +280,9 @@ func (m AppManifest) Unneeded(permission, held string) string {
 // level ranks a permission's level: read below write below admin.
 func level(l string) int {
 	switch l {
-	case LevelRead:
+	case github.LevelRead:
 		return 1
-	case LevelWrite:
+	case github.LevelWrite:
 		return 2
 	case "admin":
 		return 3

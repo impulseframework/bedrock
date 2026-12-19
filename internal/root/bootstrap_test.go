@@ -511,7 +511,7 @@ func TestBootstrapRefusals(t *testing.T) {
 			id := int64(7000 + i)
 			brought[m.Role] = root.BroughtApp{ID: fmt.Sprint(id), Key: registerApp(t, srv, m, id, true)}
 		}
-		delete(srv.Apps["7001"].Record.Permissions, org.PermissionChecks)
+		delete(srv.Apps["7001"].Record.Permissions, github.PermissionChecks)
 		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: p, Dir: t.TempDir(), Token: []byte("test-token"), Brought: brought}, &bytes.Buffer{})
 		if want := "the deployer app, brought as App 7001, is not as bedrock declares it: the deployer app lacks the Checks permission (write)"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %v, want %q", err, want)
