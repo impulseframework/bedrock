@@ -539,8 +539,9 @@ migrate command that is a program of the application's own, one that hands no co
 read: the command is taken to be the one `deployment.Command` literal of the package
 `main.go` names, whichever function holds it, and a level that other code constructs
 (another field of the command, `main.go` beside its call of `deployment.Main`, another
-file of either package) or a change made to the command after its literal is not seen; a
-main package
+file of either package) or a change made to the command after its literal is not seen.
+Build each level the migrate command needs by calling its constructor in `Open` itself;
+bedrock does not look inside the functions you call. A main package
 under `cmd/jobs` becomes the job process: a template Cloud Run job in the primary
 region (never run, never deployed to; each build copies it into a job of its own, named
 after it with the build's version, on the build's image), its runtime identity with the
