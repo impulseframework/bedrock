@@ -50,6 +50,14 @@ func TestMigrateCommand(t *testing.T) {
 			wantLevels: []string{LevelCore, LevelData},
 		},
 		{
+			name: "an Open written in place that builds two levels reads the higher",
+			files: map[string]string{
+				mainGo:     declaredMain,
+				deployFile: declares("\t\tOpen: func(ctx context.Context) (*config.DataConfiguration, error) {\n\t\t\tdata, err := config.NewDataConfiguration(ctx)\n\t\t\tif err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n\t\t\tif _, err := config.NewSiteConfiguration(ctx); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}\n\n\t\t\treturn data, nil\n\t\t},\n"),
+			},
+			wantLevels: []string{LevelCore, LevelData, LevelSite},
+		},
+		{
 			name:       "Open the site constructor",
 			files:      map[string]string{mainGo: declaredMain, deployFile: declares("\t\tOpen: config.NewSiteConfiguration,\n")},
 			wantLevels: []string{LevelCore, LevelData, LevelSite},
