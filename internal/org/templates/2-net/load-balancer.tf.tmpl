@@ -38,9 +38,10 @@ resource "google_compute_global_address" "lb" {
   labels       = local.labels
 }
 
-# TLS 1.2 at least, matching the org policy gcp.restrictTLSVersion, which
-# already denies 1.0 and 1.1; the policy here is what the proxy enforces at
-# the edge, the constraint is what stops anyone loosening it.
+# TLS 1.2 at least. This policy is what holds the load balancer to it: the
+# proxy enforces it at the edge. The org policy gcp.restrictTLSVersion, which
+# denies 1.0 and 1.1, restricts Google Cloud's own domain names and not a
+# custom domain, which is what this load balancer serves.
 resource "google_compute_ssl_policy" "lb" {
   project         = local.project_id
   name            = "${local.name_prefix}-ssl-policy"
