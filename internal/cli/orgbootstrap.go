@@ -277,17 +277,13 @@ func (d deps) noCloudDraft(ctx context.Context, cmd *cobra.Command, dir string, 
 	}
 	p := &org.Placement{
 		Kind: org.RootKind, Prefix: prefix, GithubOrganization: githubOrganization, GithubDefaultBranch: f.defaultBranch, GithubAppPrefix: f.appPrefix,
-		SourceRepo: prefix + "-root-infrastructure",
+		SourceRepo: prefix + "-root-infrastructure", ApprovingReviews: approvingReviews(f),
 	}
 	for _, name := range f.libraries {
 		p.Libraries = append(p.Libraries, org.Library{Repository: name})
 	}
 	for _, name := range f.publicLibraries {
 		p.Libraries = append(p.Libraries, org.Library{Repository: name, Public: true})
-	}
-	if f.approvingReviews != 1 {
-		reviews := f.approvingReviews
-		p.ApprovingReviews = &reviews
 	}
 	pin := "no bedrock pinned"
 	if d.running().heldToPin() {
@@ -414,16 +410,7 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 		BillingAccount: billing, BreakGlassAccount: account, GithubOrganization: githubOrganization, GithubDefaultBranch: f.defaultBranch, GithubAppPrefix: f.appPrefix,
 		SourceRepo: prefix + "-root-infrastructure", Regions: []org.Region{{Name: f.region, Code: code}}, KeyOperators: f.keyOperators, Labels: f.labels,
 		BedrockVersion: version, BedrockSHA256: sum, MonthlyBudget: budget, OrganizationsMonthlyBudget: organizationsBudget,
-	}
-	if f.approvingReviews != 1 {
-		reviews := f.approvingReviews
-		p.ApprovingReviews = &reviews
-	}
-	for _, domain := range f.domains {
-		if p.Domains == nil {
-			p.Domains = map[string]org.Domain{}
-		}
-		p.Domains[domain] = org.Domain{}
+		ApprovingReviews: approvingReviews(f), Domains: draftDomains(f.domains),
 	}
 	if err := p.ValidateDraft(); err != nil {
 		return nil, err
@@ -432,6 +419,31 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 		p.Prefix, organization.Domain, organization.ID, billing, githubOrganization, f.region, code, version, account)
 
 	return p, nil
+}
+
+// approvingReviews is the number of approving reviews a draft names: none at the default
+// of one, which the placement leaves unsaid.
+func approvingReviews(f *bootstrapFlags) *int {
+	if f.approvingReviews == 1 {
+		return nil
+	}
+	reviews := f.approvingReviews
+
+	return &reviews
+}
+
+// draftDomains are the domains a draft lists, each with nothing recorded yet; none when
+// no --domain is given.
+func draftDomains(domains []string) map[string]org.Domain {
+	if len(domains) == 0 {
+		return nil
+	}
+	listed := make(map[string]org.Domain, len(domains))
+	for _, domain := range domains {
+		listed[domain] = org.Domain{}
+	}
+
+	return listed
 }
 
 // breakGlassCredentials holds a run in a directory that holds a placement to the
