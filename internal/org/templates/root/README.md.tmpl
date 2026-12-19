@@ -155,7 +155,7 @@ at a terminal, with the break-glass account's credentials (`gcloud auth
 application-default login`):
 
 ```bash
-bedrock org bootstrap <dir> --prefix {{.Prefix}} --github-organization {{.GithubOrganization}} [--monthly-budget <units>] [--domain <domain>]... [--key-operator <member>]...
+bedrock org bootstrap <dir> --prefix {{.Prefix}} --github-organization {{.GithubOrganization}} --organizations-monthly-budget <units> [--monthly-budget <units>] [--domain <domain>]... [--key-operator <member>]...
 ```
 
 Before it, by hand, where it happens:
@@ -343,20 +343,27 @@ outside this organization. Recovery by hand is `bedrock org bootstrap`
 again, in a clone: it finds everything that stands and makes the rest.
 Destroying the organization, project and all, is `bedrock org destroy`, by
 hand, refused while a hosting organization is recorded as created; it deletes
-the zones ahead of the project ("Making a zone again" says why) and takes the
-spend budget `{{.Prefix}} billing account` off the billing account where one
-stands; it leaves this repository and the three apps on GitHub, takes the plan
-trigger's check out of the repository's ruleset (the trigger is gone with the
-project, and the journal line's pull request merges on the review alone until
-a bootstrap again requires the check), and every domain delegated here then
-points at servers that answer nothing, so a root organization is destroyed
-once no domain is.
+the zones ahead of the project ("Making a zone again" says why) and takes its
+spend budgets (`{{.Prefix}} organizations`, and `{{.Prefix}} billing account`
+where one stands) off the billing account; it leaves this repository and the
+three apps on GitHub, takes the plan trigger's check out of the repository's
+ruleset (the trigger is gone with the project, and the journal line's pull
+request merges on the review alone until a bootstrap again requires the check),
+and every domain delegated here then points at servers that answer nothing, so
+a root organization is destroyed once no domain is.
 
 ## Spend budgets and the billing export
 
-Two kinds of spend budget stand on the billing account `{{.BillingAccount}}`,
-made by bedrock and kept by the apply, so that none is set by hand:
+bedrock makes the spend budgets on the billing account `{{.BillingAccount}}`,
+and the apply keeps them, so that none is set by hand:
 
+- `{{.Prefix}} organizations`, on this organization's folder and the folder of
+  each hosting organization it created: the amount `organizationsMonthlyBudget`
+  names in `placement.json` here, in whole units of the account's currency a
+  month. It is one budget for all of them: a hosting organization names none
+  of its own, and its folder joins this one when its creation makes the
+  folder, before its first apply. The bootstrap makes the budget, on this
+  organization's folder.
 - `{{.Prefix}} billing account`, on every project of the account: the amount
   `monthlyBudget` names in `placement.json` here, in whole units of the
   account's currency a month. It is optional: a billing account that several
@@ -364,21 +371,23 @@ made by bedrock and kept by the apply, so that none is set by hand:
   account's total sends one set of mails, and a root organization that names
   none keeps none. The bootstrap makes it when `--monthly-budget` is given;
   named later by pull request, it is made by the apply.
-- `<prefix> organization`, one per hosting organization, on its folder: the
-  amount its record names (`organizations/<prefix>/placement.json`,
-  `monthlyBudget`). The creation made it, before the organization's first
-  apply.
 
 Each alerts at 50, 90 and 100 percent of its amount, on actual spend, by mail
 to the billing account's administrators and users, which is whom Cloud Billing
 mails when a budget names no channel; a budget sends alerts and stops nothing.
-The apply tells each budget by its name and brings its amount, its folder and
-its thresholds back, so a change made in the console is undone on the next
-merge: an amount changes by pull request, in `placement.json` here or in the
-organization's record. The apply trigger keeps the budgets as the creating
-identity, a Billing Account Administrator; the plan trigger's runner holds
-nothing on the billing account and notes that it did not compare them, as does
-`bedrock org check` unless a billing administrator runs it.
+An alert of the first does not say which organization spent: the billing
+export, below, shows spend by project. The apply tells each budget by its name
+and brings its amount, its folders and its thresholds back, so a change made in
+the console is undone on the next merge: an amount changes by pull request, in
+`placement.json` here, and a hosting organization's folder leaves the first
+budget when its entry is taken out of `hostingOrganizations`. The apply deletes
+no budget: one this organization stops naming (`monthlyBudget` taken out), and
+a budget `<prefix> organization` that an earlier release of bedrock made on a
+hosting organization's own folder, stay on the account until a person deletes
+them in the Billing console. The apply trigger keeps the budgets as the
+creating identity, a Billing Account Administrator; the plan trigger's runner
+holds nothing on the billing account and notes that it did not compare them, as
+does `bedrock org check` unless a billing administrator runs it.
 
 The billing export is the account's detail: every charge, by project, service,
 SKU and label, in BigQuery, from which cost is reported by application,
@@ -802,55 +811,54 @@ grants the new organization's identities their use of the billing account.
    Folder Admin on the folder, the state bucket, and the boot identity's policy
    administration of the four shared secrets here; then, as the applier, the
    one organization policy on the new folder by which no project is made with
-   a default network ("The organization-policy baseline"); then the spend
-   budget its record names, on the new folder ("Spend budgets and the billing
-   export"); then, against the new
-   bucket, the first applies of the new organization's two foundation layers,
-   `0-bootstrap` and `1-org`, with the projects recorded in its placement, and
-   Billing Account User on the billing account for its boot and org identities;
-   then, as the applier again, the organization-policy baseline on the four
-   folders `1-org` made, before anything is pushed ("The organization-policy
-   baseline"); then the public zone of its apps domain in its net project, made as the
-   creating identity (which the apply verified as an owner of the domain,
-   "Delegating a domain to this organization") and recorded in its placement
-   (`appsZone`), which its `2-net` adopts; then the repository `<prefix>-infrastructure`, private in
-   `{{.GithubOrganization}}`, with the rendered foundation as its first push,
-   which its apply trigger runs on, every layer as its own identity, and whose
-   commit the creation records in this organization's state bucket
-   (`applied/pushed/<prefix>`) before the branch moves to it; then the
-   creating identity's own grants off everything it made, a marker in this
-   organization's state bucket (`applied/created/<prefix>`), and the hand-off:
-   a pull request here, from the branch `create/<prefix>`, recording the folder
-   in `placement.json`, the placement as created under
-   `organizations/<prefix>/`, the label of its apps domain handed onward
-   to its zone (`domains`), and this README rendered from the placement,
-   branch and pull request as the infrastructure
-   app. A creation that stops finishes on the next push, from any point:
-   before its own push every step looks before it makes, and once the
-   foundation is on the new repository's default branch the run again applies
-   nothing as the creating identity (the first applies are the organization's
-   own from that push on) and goes on from the push, reading what the creation
-   made at the commit it recorded, whatever the branch has taken since, with
-   what is left of the withdrawal, the marker and the hand-off, and no grant
-   given by hand. A
-   created organization is left
-   alone, and its hand-off is kept by every apply until its merge records the
-   folder or the record is taken out of `placement.json`: an open pull request
-   moves to a fresh commit when what it records changed, and one closed
-   unmerged stays as history while another is opened.
+   a default network ("The organization-policy baseline"); then, as the
+   creating identity, the new folder added to the folders this organization's
+   spend budget counts ("Spend budgets and the billing export"); then, against
+   the new bucket, the first applies of the new organization's two foundation
+   layers, `0-bootstrap` and `1-org`, with the projects recorded in its
+   placement, and Billing Account User on the billing account for its boot and
+   org identities; then, as the applier again, the organization-policy baseline
+   on the four folders `1-org` made, before anything is pushed ("The
+   organization-policy baseline"); then the public zone of its apps domain in
+   its net project, made as the creating identity (which the apply verified as
+   an owner of the domain, "Delegating a domain to this organization") and
+   recorded in its placement (`appsZone`), which its `2-net` adopts; then the
+   repository `<prefix>-infrastructure`, private in `{{.GithubOrganization}}`,
+   with the rendered foundation as its first push, which its apply trigger runs
+   on, every layer as its own identity, and whose commit the creation records
+   in this organization's state bucket (`applied/pushed/<prefix>`) before the
+   branch moves to it; then the creating identity's own grants off everything
+   it made, a marker in this organization's state bucket
+   (`applied/created/<prefix>`), and the hand-off: a pull request here, from
+   the branch `create/<prefix>`, recording the folder in `placement.json`, the
+   placement as created under `organizations/<prefix>/`, the label of its apps
+   domain handed onward to its zone (`domains`), and this README rendered from
+   the placement, branch and pull request as the infrastructure app. A creation
+   that stops finishes on the next push, from any point: before its own push
+   every step looks before it makes, and once the foundation is on the new
+   repository's default branch the run again applies nothing as the creating
+   identity (the first applies are the organization's own from that push on)
+   and goes on from the push, reading what the creation made at the commit it
+   recorded, whatever the branch has taken since, with what is left of the
+   withdrawal, the marker and the hand-off, and no grant given by hand. A
+   created organization is left alone, and its hand-off is kept by every apply
+   until its merge records the folder or the record is taken out of
+   `placement.json`: an open pull request moves to a fresh commit when what it
+   records changed, and one closed unmerged stays as history while another is
+   opened.
 3. **The hand-off.** Its merge records the folder, from which the apply keeps
    the new boot identity's grant on the shared secrets. Under the new
    organization's folder the apply here keeps one thing, the
    organization-policy baseline on its folders, from its record ("The
    organization-policy baseline"); everything else under the folder is the new
    organization's own, and `bedrock org check` there lists any grant on
-   the folder to a principal outside it. Its spend budget, the amount its
-   record names (`monthlyBudget`), stands on its folder since the creation and
-   is kept by the apply here ("Spend budgets and the billing export"). Its
-   apps domain, a label of a domain here, is handed onward
-   to its zone by the same merge, whose apply writes the NS record set, so the
-   apps domain resolves within the hour; an application's name takes the two
-   pull requests of "Handing a label onward".
+   the folder to a principal outside it. Its folder has been among the folders
+   this organization's spend budget counts since the creation, and the apply
+   here keeps it there for as long as `hostingOrganizations` lists it ("Spend
+   budgets and the billing export"). Its apps domain, a label of a domain here,
+   is handed onward to its zone by the same merge, whose apply writes the NS
+   record set, so the apps domain resolves within the hour; an application's
+   name takes the two pull requests of "Handing a label onward".
 
 The first hosting organization is created the same way as every later one. A
 hosting organization's primary region is this organization's: a connection

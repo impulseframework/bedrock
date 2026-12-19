@@ -155,8 +155,8 @@ applies would, and left no person with a grant to trim:
    organization's apply keeps the boot identity's grant on the shared secrets,
    by API: a root organization has no layers ("The GitHub Apps' keys" below).
 
-Nothing on the billing account stays by hand: the spend budget is the
-creation's ("The spend budget" below). The role groups follow as the root
+Nothing on the billing account stays by hand: the spend budget is the root
+organization's ("The spend budget" below). The role groups follow as the root
 `README.md` says ("Created by the root organization" there).
 
 `bedrock org check`, run with Google credentials that read the projects' and
@@ -171,17 +171,17 @@ by hand.
 
 ### The spend budget
 
-The spend budget `{{.Prefix}} organization` stands on the billing account
-`{{.BillingAccount}}`, on this organization's folder: the amount the record
-names (`monthlyBudget`, whole units of the account's currency a month), with
-alerts at 50, 90 and 100 percent of it, on actual spend, by mail to the billing
-account's administrators and users. The creation made it, as the root
-organization's creating identity, before this organization's first apply, and
-the root organization's apply keeps it, so a change made in the console is
-undone on its next merge: the amount changes by pull request there, in the
-record (`organizations/{{.Prefix}}/placement.json`). A budget sends alerts and
-stops nothing. Nothing in the layers renders it: it belongs to the billing
-account, where no layer identity holds a role that manages budgets. The root
+This organization has no spend budget of its own. Its folder is counted by the
+root organization's, `{{.RootOrganization}} organizations` on the billing
+account `{{.BillingAccount}}`: one budget on that organization's own folder
+and the folder of each hosting organization it created, this one's since the
+creation made the folder, before this organization's first apply. The amount
+is the root organization's to name (`organizationsMonthlyBudget` in its
+`placement.json`), and the alerts, at 50, 90 and 100 percent of it on actual
+spend, go by mail to the billing account's administrators and users; an alert
+does not say which organization spent. A budget sends alerts and stops
+nothing. Nothing in the layers renders it: it belongs to the billing account,
+where no layer identity holds a role that manages budgets. The root
 organization also holds the account's billing export, from which this
 organization's cost is reported by application and environment (its
 `README.md`, "Spend budgets and the billing export").
@@ -470,11 +470,13 @@ connection and the triggers, the registry and its images, the Spanner
 instances and databases, the load balancer and the zone,
 every environment's services, jobs, secrets, records and files. The folders,
 the custom roles and the tags, the org policies, the entitlements and the audit
-log sink go with them, the spend budget the creation made on the organization's
-folder is taken off the billing account, and so is the Billing Account User the
-creation granted the boot and org identities there, and on GitHub the rulesets
-and the operations environments go.
-Run again after the projects went, it takes a budget or a grant left behind off
+log sink go with them, the Billing Account User the creation granted the boot
+and org identities is taken off the billing account, and on GitHub the rulesets
+and the operations environments go. The organization's folder stays among the
+folders the root organization's spend budget counts until its entry is taken
+out of that organization's `placement.json` (`hostingOrganizations`), whose
+apply then drops it.
+Run again after the projects went, it takes a grant left behind off
 the account, finds the boot project held by Google, says the layers went with
 it, and destroys nothing twice. The repositories stay, with
 their code, pull requests and releases. Google keeps a deleted project for 30

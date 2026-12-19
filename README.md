@@ -2879,8 +2879,10 @@ the branch has taken since, takes off what the withdrawal left, records the mark
 the hand-off. No grant is given by hand in between. A created organization is left alone.
 `org plan` says on
 the pull request what its merge creates. Left by hand, after the creation: the role groups
-as the hosting README says; its spend budget the creation made
-on its folder from its record (`monthlyBudget`), and the root organization's apply keeps it
+as the hosting README says; it has no spend budget of its own: the creation added its
+folder to the folders the root organization's budget counts, one amount for that
+organization's own folder and every hosting organization's (`organizationsMonthlyBudget`
+in its `placement.json`), and the root organization's apply keeps that budget
 beside its own on the whole billing account, which a root organization names or leaves out
 (`monthlyBudget` in its `placement.json`: a billing account that several root organizations
 share is watched whole by the one that names it), with the billing export's dataset in the root
@@ -2899,7 +2901,9 @@ serve`, `org hostnames` and `org retire` refuse a root organization, since there
 nothing for them to act on; `org destroy` deletes the root project, and with it the
 secrets, the zones, the connection, the triggers, the identities and the state bucket,
 takes the creating identity's grants off the organization node and the billing account
-and its spend budget, where one stands, off the account, and deletes the folder, refused while a hosting organization is recorded as created
+and its spend budgets (the one on the organizations' folders, and the one on the whole
+account where one stands) off the account, and deletes the folder, refused while a hosting
+organization is recorded as created
 (destroyed first, in its own repository, and its entry taken out), so a root organization
 is destroyed once no domain is delegated to it; and `domain check` reads its domains and
 labels (bedrock domain, above). Handing a label onward is two pull requests: the hosting
@@ -3039,9 +3043,12 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    Account (GitHub prerequisites, below).
 4. In a terminal, as the break-glass account: `gcloud auth application-default login`,
    then `bedrock org bootstrap <dir> --prefix <prefix> --github-organization <login>
-   [--monthly-budget <units>]`, with the token in `GITHUB_TOKEN` or typed when asked, and
-   a browser for the three GitHub Apps; `--monthly-budget` makes the spend budget on the
-   whole billing account, and is left out where another root organization on the same
+   --organizations-monthly-budget <units> [--monthly-budget <units>]`, with the token in
+   `GITHUB_TOKEN` or typed when asked, and a browser for the three GitHub Apps;
+   `--organizations-monthly-budget` is the amount of the spend budget on the
+   organization's folder and each of its hosting organizations' folders, one budget for
+   all of them, asked for when left out, and `--monthly-budget` makes the spend budget on
+   the whole billing account, and is left out where another root organization on the same
    billing account names one. From here the root organization's two triggers run on its
    repository, and the delegation of each domain is the customer's (`bedrock domain
    check`).
@@ -3052,10 +3059,10 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
 6. In the Workspace Admin console: one team group per environment of the hosting
    organization to come (`teamGroups`).
 7. In the root organization's repository: `bedrock org create <prefix>`, the record
-   filled in (its spend budget among the rest, `monthlyBudget`), `bedrock org create
-   <prefix>` again, and the pull request. The merge creates the organization, repository
-   and all, budget included, and opens the hand-off pull request, whose merge records
-   its folder.
+   filled in, `bedrock org create <prefix>` again, and the pull request. The merge creates
+   the organization, repository and all, adds its folder to the folders the root
+   organization's spend budget counts, and opens the hand-off pull request, whose merge
+   records its folder.
 8. In the Admin console of the Workspace whose people they hold, for each application
    before its first sign-in: its role groups, `<group prefix><role>@<domain>`, made by
    the organization in its own Workspace for its own people and by a customer in the
@@ -3360,8 +3367,8 @@ stands in an environment (`bedrock destroy --all` from its checkout, which takes
 backups of its databases and the data down). The code typed back gates the run (`--yes`
 stands in for it). A retired application is registered again as a new one.
 
-`org destroy` deletes every project of the organization and takes its spend budget and its
-boot and org identities' Billing Account User off the billing account, by a person at their own computer with their own sign-in (the break-glass account, holding Owner on the organization's folder
+`org destroy` deletes every project of the organization and takes its boot and org
+identities' Billing Account User off the billing account, by a person at their own computer with their own sign-in (the break-glass account, holding Owner on the organization's folder
 for the run; `GITHUB_TOKEN`, or gh's token, for
 1-org's GitHub provider: the infrastructure GitHub App's installation token, or an
 organization owner's). It says what goes, project by project, and asks for the prefix typed
