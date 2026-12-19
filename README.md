@@ -2200,7 +2200,12 @@ holds no key: it exchanges GitHub's short-lived token for the environment's oper
 identity through the environment's workload identity pool (`2-env`), whose provider
 trusts tokens of the organization's repositories alone, from the operations workflow
 file, run in that Environment, and whose binding on the identity narrows that to the
-application's own repository. With that identity, which may start the environment's
+application's own repository. The organization and the repository are matched by the
+numeric ids GitHub gave them, which `1-org` reads and publishes, not by their names: a
+repository deleted and made again under the same name has a new id, and its workflow is
+refused the identity until `1-org` and then `2-env` are applied again (the apply
+trigger, started by hand with `_LAYER`).
+With that identity, which may start the environment's
 triggers and read the builds they start and nothing else (`1-org`'s
 `cloudBuildTriggerRunner`), the job runs the environment's version trigger for the
 release with `_RESTORE` and `_REQUESTER`, and waits for the build to its end, an

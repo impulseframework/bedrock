@@ -2863,6 +2863,68 @@ func TestRunnerIdentities(t *testing.T) {
 	}
 }
 
+// TestOperationsFederation reads how an application's operations workflow signs in: 2-env's
+// workload identity provider admits GitHub's tokens of the organization by its numeric id
+// and binds each operations identity to its repository's numeric id, both read from 1-org's
+// state, which reads them off GitHub; no name is matched or bound.
+func TestOperationsFederation(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		path   string
+		want   []string
+		absent []string
+	}{
+		{
+			name: "2-env maps the two ids, admits the organization's id and binds the repository's",
+			path: "2-env/operations.tf",
+			want: []string{
+				"    \"attribute.repository_id\"       = \"assertion.repository_id\"\n",
+				"    \"attribute.repository_owner_id\" = \"assertion.repository_owner_id\"\n",
+				`attribute_condition = "assertion.repository_owner_id == \"${local.org.github_organization_id}\" && `,
+				"  for_each = { for app in local.applications : app => local.org.application_repository_ids[app] if contains(keys(local.org.application_repository_ids), app) }\n",
+				"/attribute.repository_id/${each.value}\"\n",
+			},
+			absent: []string{"assertion.repository_owner == ", "/attribute.repository/"},
+		},
+		{
+			name: "1-org publishes the organization's id and each application repository's",
+			path: "1-org/outputs.tf",
+			want: []string{
+				"output \"application_repository_ids\" {\n",
+				"  value       = { for app, repo in github_repository.app : app => tostring(repo.repo_id) }\n",
+				"output \"github_organization_id\" {\n",
+				"  value       = data.github_organization.this.id\n",
+			},
+		},
+		{
+			name: "1-org reads the organization's id, and nothing else of the organization",
+			path: "1-org/github.tf",
+			want: []string{
+				"data \"github_organization\" \"this\" {\n  name         = var.github_organization\n  summary_only = true\n}\n",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			content := renderedFile(t, tt.path)
+			for _, w := range tt.want {
+				if !strings.Contains(content, w) {
+					t.Errorf("%s lacks:\n%s", tt.path, w)
+				}
+			}
+			for _, a := range tt.absent {
+				if strings.Contains(content, a) {
+					t.Errorf("%s still carries %q", tt.path, a)
+				}
+			}
+		})
+	}
+}
+
 // TestStateBucketGrants reads the state bucket's grants: 0-bootstrap grants for the four
 // identities it owns (the list, each apply identity's own prefix, the org identity's read
 // of 0-bootstrap's state, each boot layer plan identity's reads) and gives the two apply

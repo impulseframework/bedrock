@@ -33,6 +33,15 @@
 # repository, run in this environment's GitHub Environment from the default
 # branch. A release a rerun starts waits for its approval in Cloud Build as
 # any release does, and no person holds the role anywhere.
+#
+# The organization and the repository are matched by the numeric ids GitHub
+# gave them, which 1-org reads and publishes (github_organization_id,
+# application_repository_ids), never by their names: Google's guidance for
+# GitHub's tokens is to match the numeric ids, which are unique and are not
+# reused, since matching names leaves room for squatting on a name. A
+# repository deleted and made again under the same name has a new id, so its
+# operations workflow is refused the identity until 1-org and then this layer
+# are applied again.
 # ---------------------------------------------------------------------------
 
 resource "google_iam_workload_identity_pool" "github" {
@@ -50,13 +59,15 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   description                        = "Tokens of the operations workflow in ${var.github_organization}'s repositories, run in the GitHub Environment ${var.environment}."
 
   attribute_mapping = {
-    "google.subject"             = "assertion.sub"
-    "attribute.repository"       = "assertion.repository"
-    "attribute.repository_owner" = "assertion.repository_owner"
-    "attribute.environment"      = "assertion.environment"
-    "attribute.workflow"         = "assertion.job_workflow_ref"
+    "google.subject"                = "assertion.sub"
+    "attribute.repository"          = "assertion.repository"
+    "attribute.repository_id"       = "assertion.repository_id"
+    "attribute.repository_owner"    = "assertion.repository_owner"
+    "attribute.repository_owner_id" = "assertion.repository_owner_id"
+    "attribute.environment"         = "assertion.environment"
+    "attribute.workflow"            = "assertion.job_workflow_ref"
   }
-  attribute_condition = "assertion.repository_owner == \"${var.github_organization}\" && assertion.job_workflow_ref.contains(\"/.github/workflows/operations.yml@\") && assertion.environment == \"${var.environment}\""
+  attribute_condition = "assertion.repository_owner_id == \"${local.org.github_organization_id}\" && assertion.job_workflow_ref.contains(\"/.github/workflows/operations.yml@\") && assertion.environment == \"${var.environment}\""
 
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"
@@ -74,13 +85,17 @@ resource "google_service_account" "operations" {
 }
 
 # The operations workflow of the application's own repository, and no other
-# repository of the organization, may become the identity.
+# repository of the organization, may become the identity: the tokens that
+# carry the repository id 1-org recorded for the application. An application
+# registered on this pull request has no id until 1-org applies, which the
+# merge does first: its binding is made by the merge's run of this layer and
+# is not in the pull request's plan.
 resource "google_service_account_iam_member" "operations_workflow" {
-  for_each = local.apps
+  for_each = { for app in local.applications : app => local.org.application_repository_ids[app] if contains(keys(local.org.application_repository_ids), app) }
 
   service_account_id = google_service_account.operations[each.key].name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository/${var.github_organization}/${var.application_repositories[each.key]}"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.repository_id/${each.value}"
 }
 
 resource "google_project_iam_member" "operations_trigger_runner" {

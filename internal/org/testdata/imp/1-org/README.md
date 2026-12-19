@@ -603,6 +603,7 @@ bucket, prefix `1-org`.
 
 | Name | Description |
 |---|---|
+| `application_repository_ids` | By application code, the numeric id GitHub gave the application's repository, as a string: what `2-env` binds the application's operations identity to. |
 | `audit_log_bucket` | Audit log bucket name; `null` while `central_logging` is off. |
 | `billing_account_id` | Billing account the projects are linked to. |
 | `boot_project_id` | Boot project, quota and billing project for API calls. |
@@ -610,6 +611,7 @@ bucket, prefix `1-org`.
 | `folder_ids` | Folder ID by key (shared, tst, stg, prd). |
 | `gcp_region`, `region_code` | Primary region and its short code. |
 | `gcp_secondary_region`, `secondary_region_code` | Secondary region and its short code. |
+| `github_organization_id` | The numeric id GitHub gave the organization, as a string: what `2-env`'s workload identity provider admits GitHub's tokens by. |
 | `layer_service_accounts` | Layer identity email by environment code. |
 | `log_project_id` | Log project; `null` while `central_logging` is off. |
 | `org_id` | Numeric organization ID. |

@@ -341,7 +341,14 @@ environment's workload identity pool `{{.Prefix}}-<env>-github`
 repositories alone, from the operations workflow file, run in the GitHub
 Environment named after this environment (`1-org` declares one per
 environment, deploying from the default branch alone), and whose binding on
-the identity narrows that to the application's own repository. The identity
+the identity narrows that to the application's own repository. The
+organization and the repository are matched by the numeric ids GitHub gave
+them (`1-org`'s outputs `github_organization_id` and
+`application_repository_ids`), not by their names. A repository deleted and
+made again under the same name has a new id, and its operations workflow is
+refused this identity until `1-org` and then this layer are applied again
+(the apply trigger, started by hand with `_LAYER=1-org`, then with
+`_LAYER=2-env`). The identity
 holds `cloudBuildTriggerRunner` (`1-org`'s custom role: starts a trigger's
 build and reads how it went) on the environment project, and
 `roles/iam.serviceAccountUser` on the application's deploy identity, which
@@ -631,7 +638,7 @@ the layers that publish them:
 
 | Layer | Output | Used for |
 |---|---|---|
-| `1-org` | `prefix`, `project_ids`, `project_numbers`, `layer_service_accounts`, `environment_layer_grants` (the layer administrator's roles), `gcp_region`, `gcp_secondary_region`, `region_code`, `secondary_region_code`, `secret_container_admin_role`, `secret_operator_role`, `run_job_policy_admin_role`, `spanner_plan_reader_role` | everything |
+| `1-org` | `prefix`, `project_ids`, `project_numbers`, `layer_service_accounts`, `environment_layer_grants` (the layer administrator's roles), `gcp_region`, `gcp_secondary_region`, `region_code`, `secondary_region_code`, `secret_container_admin_role`, `secret_operator_role`, `run_job_policy_admin_role`, `spanner_plan_reader_role`, `github_organization_id`, `application_repository_ids` | everything |
 | `2-shr` | `repository_names` | map of application code to repository ID; the `repositories_registered` warning |
 | `2-spn` | `project_id`, `instance_name` | the shared instance for stg and prd (project falls back to `1-org`'s) |
 | `2-net` | `shared_vpc_id` | null today; gates `compute.networkUser` |
