@@ -4,7 +4,7 @@
 // its zones and record sets, its Cloud Build connection, repository link and triggers,
 // the IAM policies the engine compares and sets, and the lock in the state bucket. Each
 // is an interface the real clients implement and roottest fakes; the spend budgets go
-// through the budgets package's client, which the creation shares.
+// through the budgets package's client.
 
 package root
 

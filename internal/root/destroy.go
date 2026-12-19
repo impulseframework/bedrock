@@ -116,11 +116,13 @@ func Destroy(ctx context.Context, clients *Clients, req *DestroyRequest, out io.
 	return dropPlanCheck(ctx, clients, req, out)
 }
 
-// deleteBudget takes the root organization's spend budget (Desired.TotalBudget, told by
-// its name) off the billing account, as the break-glass account running the destroy, a
-// Billing Account Administrator. The Budgets API bills a person's calls to a quota
-// project, the root project while it stands; a run again after the project is gone asks
-// with none, and a refusal then leaves the budget to the Billing console, named.
+// deleteBudget takes the root organization's spend budgets off the billing account, each
+// told by its name: the one on the organizations' folders (Desired.OrganizationsBudget),
+// then the one on the whole account (Desired.TotalBudget) where one stands. It acts as
+// the break-glass account running the destroy, a Billing Account Administrator. The
+// Budgets API bills a person's calls to a quota project, the root project while it
+// stands; a run again after the project is gone asks with none, and a refusal then
+// leaves the budget to the Billing console, named.
 func deleteBudget(ctx context.Context, clients *Clients, p *org.Placement, project string, exists bool, out io.Writer) error {
 	if clients.Budgets == nil {
 		return errors.New("no Budgets client is wired: the destroy takes the spend budget off the billing account")
@@ -129,22 +131,23 @@ func deleteBudget(ctx context.Context, clients *Clients, p *org.Placement, proje
 	if exists {
 		quota = project
 	}
-	name := org.TotalBudgetName(p.Prefix)
 	client, err := clients.Budgets(ctx, quota)
 	if err != nil {
 		return err
 	}
 	defer client.Close()
-	deleted, err := budgets.DeleteNamed(ctx, client, p.BillingAccount, name)
-	switch {
-	case err != nil && !exists:
-		fmt.Fprintf(out, "The spend budgets of billing account %s could not be read with the root project gone (%v): if the budget %q still stands, it is deleted in the Billing console.\n", p.BillingAccount, errors.Cause(err), name)
-	case err != nil:
-		return err
-	case deleted:
-		fmt.Fprintf(out, "Deleted the spend budget %q off billing account %s.\n", name, p.BillingAccount)
-	default:
-		fmt.Fprintf(out, "No spend budget %q stands on billing account %s: nothing to delete.\n", name, p.BillingAccount)
+	for _, name := range []string{org.OrganizationsBudgetName(p.Prefix), org.TotalBudgetName(p.Prefix)} {
+		deleted, err := budgets.DeleteNamed(ctx, client, p.BillingAccount, name)
+		switch {
+		case err != nil && !exists:
+			fmt.Fprintf(out, "The spend budgets of billing account %s could not be read with the root project gone (%v): if the budget %q still stands, it is deleted in the Billing console.\n", p.BillingAccount, errors.Cause(err), name)
+		case err != nil:
+			return err
+		case deleted:
+			fmt.Fprintf(out, "Deleted the spend budget %q off billing account %s.\n", name, p.BillingAccount)
+		default:
+			fmt.Fprintf(out, "No spend budget %q stands on billing account %s: nothing to delete.\n", name, p.BillingAccount)
+		}
 	}
 
 	return nil

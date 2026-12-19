@@ -56,6 +56,7 @@ func TestNoCloudRootValidate(t *testing.T) {
 		{name: "a key pinned in Secret Manager", mutate: func(p *Placement) { p.GithubInfrastructureKeyVersion = "1" }, wantErr: "githubInfrastructureKeyVersion is set, and this root organization has no cloud"},
 		{name: "a region", mutate: func(p *Placement) { p.Regions = []Region{{Name: "us-central1", Code: "uc1"}} }, wantErr: "regions is set, and this root organization has no cloud"},
 		{name: "a spend budget", mutate: func(p *Placement) { p.MonthlyBudget = 100 }, wantErr: "monthlyBudget is set, and this root organization has no cloud"},
+		{name: "the organizations' spend budget", mutate: func(p *Placement) { p.OrganizationsMonthlyBudget = 100 }, wantErr: "organizationsMonthlyBudget is set, and this root organization has no cloud"},
 		{name: "a domain", mutate: func(p *Placement) { p.Domains = map[string]Domain{"imf.example": {}} }, wantErr: "domains is set, and this root organization has no cloud"},
 		{name: "a hosting organization", mutate: func(p *Placement) {
 			p.HostingOrganizations = []HostingOrganization{{Prefix: "imh", BootProject: "imh-boot-gbl-core-a1b2"}}

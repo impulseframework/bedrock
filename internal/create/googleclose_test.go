@@ -53,8 +53,8 @@ func TestNewGoogleClosesWhatItOpened(t *testing.T) {
 		},
 		{
 			name:       "the last client cannot be opened",
-			refuse:     func(opts *googleOptions) { opts.budgets = refused() },
-			wantErr:    "billingbudgets.NewService()",
+			refuse:     func(opts *googleOptions) { opts.dns = refused() },
+			wantErr:    "dns.NewService()",
 			wantClosed: 5,
 		},
 	}

@@ -20,7 +20,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/impulseframework/bedrock/internal/budgets"
 	"github.com/impulseframework/bedrock/internal/create"
 	"github.com/impulseframework/bedrock/internal/deploy"
 	"github.com/impulseframework/bedrock/internal/derive"
@@ -215,8 +214,8 @@ happens:
      the organization root (%s), the terraform folder under it, the boot project
      %s-boot-gbl-core-<suffix>, the boot identity %s-boot-gbl-tofu with its roles on the
      organization's folder and on the boot project, the break-glass account's (%s) Folder Admin on it and the state
-     bucket %s-boot-gbl-state-<suffix>; the spend budget the record names (monthlyBudget) on
-     the organization's folder, which the root organization's apply keeps; the first
+     bucket %s-boot-gbl-state-<suffix>; the organization's folder added to the folders the
+     root organization's spend budget counts, which that organization's apply keeps; the first
      applies of 0-bootstrap and 1-org against
      the bucket (the connection from the recorded authorization, the repository link and the
      two triggers; the folders, the projects and their identities, recorded in
@@ -1879,7 +1878,7 @@ func (d deps) destroyOrg(cmd *cobra.Command, dir, key string, yes bool) error {
 		if d.deploy != nil {
 			exec = d.deploy.Exec
 		}
-		if err := d.takeOffHostingBilling(cmd.Context(), p, out); err != nil {
+		if err := d.revokeHostingBillingUsers(cmd.Context(), p, out); err != nil {
 			return err
 		}
 		stands, err := d.bootProjectStands(cmd.Context(), p.Projects[bootKey])
@@ -1934,54 +1933,6 @@ func (d deps) keyToken(p *org.Placement, file string) github.TokenFunc {
 
 		return rootorg.KeyToken(ctx, clients.GitHub, p, key)
 	}
-}
-
-// takeOffHostingBilling takes what the creation put on the billing account off it, before
-// the destroy deletes anything: the organization's spend budget, then its boot and org
-// identities' Billing Account User.
-func (d deps) takeOffHostingBilling(ctx context.Context, p *org.Placement, out io.Writer) error {
-	if err := d.deleteHostingBudget(ctx, p, out); err != nil {
-		return err
-	}
-
-	return d.revokeHostingBillingUsers(ctx, p, out)
-}
-
-// deleteHostingBudget takes the organization's spend budget (org.HostingBudgetName, the
-// one the creation made on its folder) off the billing account, as the person running
-// the destroy, who holds Billing Account Administrator as the break-glass account does.
-// The Budgets API bills a person's calls to a quota project with the API on, which is
-// the root project (root.project in the placement: the root organization enables it and
-// grants the break-glass account Service Usage Consumer there), not the boot project,
-// where it is off (the lab, 2026-11-08: "Cloud Billing Budget API has not been used in
-// project imh-boot-gbl-core-7ed7"). No budget is said and is no error; a read refused (a
-// caller without the role, or a root project gone) leaves the budget to the Billing
-// console, named.
-func (d deps) deleteHostingBudget(ctx context.Context, p *org.Placement, out io.Writer) error {
-	if d.budgets == nil {
-		return errors.New("no Budgets client is wired: the destroy takes the spend budget off the billing account")
-	}
-	name := org.HostingBudgetName(p.Prefix)
-	quota := ""
-	if p.Root != nil {
-		quota = p.Root.Project
-	}
-	client, err := d.budgets(ctx, quota)
-	if err != nil {
-		return err
-	}
-	defer client.Close()
-	deleted, err := budgets.DeleteNamed(ctx, client, p.BillingAccount, name)
-	switch {
-	case err != nil:
-		fmt.Fprintf(out, "The spend budgets of billing account %s could not be read (%v): if the budget %q still stands, it is deleted in the Billing console.\n", p.BillingAccount, errors.Cause(err), name)
-	case deleted:
-		fmt.Fprintf(out, "Deleted the spend budget %q off billing account %s.\n", name, p.BillingAccount)
-	default:
-		fmt.Fprintf(out, "No spend budget %q stands on billing account %s: nothing to delete.\n", name, p.BillingAccount)
-	}
-
-	return nil
 }
 
 // revokeHostingBillingUsers takes the Billing Account User the creation granted the
@@ -2152,7 +2103,7 @@ func destroyWarning(p *org.Placement, registered []string) string {
 	if p.IsRoot() {
 		fmt.Fprintf(&b, "bedrock org destroy deletes the root project of the %s root organization, and with it everything the bootstrap and the applies made:\n\n", p.Prefix)
 		fmt.Fprintf(&b, "  %s (%s): %s\n", p.RootProject(), org.RootProjectKey, rootProjectContents)
-		fmt.Fprintf(&b, "\nAlso gone: the folder, the spend budget %q on the billing account where one stands, and the creating identity's grants at the organization node and on the billing account. The repository stays on GitHub with its code, pull requests, settings and ruleset, and the three GitHub Apps stay installed.\n", org.TotalBudgetName(p.Prefix))
+		fmt.Fprintf(&b, "\nAlso gone: the folder, the spend budget %q on the organizations' folders, the spend budget %q on the whole billing account where one stands, and the creating identity's grants at the organization node and on the billing account. The repository stays on GitHub with its code, pull requests, settings and ruleset, and the three GitHub Apps stay installed.\n", org.OrganizationsBudgetName(p.Prefix), org.TotalBudgetName(p.Prefix))
 		b.WriteString("\nGoogle keeps a deleted project for 30 days, in which the console can restore it; its id never returns after. Nothing here is undone by bedrock.\n\n")
 
 		return b.String()
@@ -2164,7 +2115,7 @@ func destroyWarning(p *org.Placement, registered []string) string {
 		}
 		fmt.Fprintf(&b, "  %s (%s): %s\n", p.Projects[key], key, projectContentsOf(key))
 	}
-	fmt.Fprintf(&b, "\nAlso gone: the folders, the spend budget %q on the organization's folder, the boot and org identities' Billing Account User on the billing account, the custom roles and the tags, the org policies, the entitlements, the audit log sink, and on GitHub the rulesets and the operations environments. The repositories stay, with their code, pull requests and releases.\n", org.HostingBudgetName(p.Prefix))
+	b.WriteString("\nAlso gone: the folders, the boot and org identities' Billing Account User on the billing account, the custom roles and the tags, the org policies, the entitlements, the audit log sink, and on GitHub the rulesets and the operations environments. The repositories stay, with their code, pull requests and releases.\n")
 	if len(registered) > 0 {
 		fmt.Fprintf(&b, "\nKept: the network project %s, with its folder and the organization's, since 2-net registers %s there (registrations in 2-net/terraform.tfvars) and a registration cannot move to another project. Everything else in it goes: 2-net is destroyed inside it, once 1-org's destroy is planned and before anything else is destroyed, so its zones and records, the load balancer and its address and the certificates are gone, and %s stop resolving until a zone stands elsewhere and each registration is pointed at it. The registrations are a person's: transfer each out (sixty days after it was registered, after an unlock, with a year added at the new registrar's price), or give it up by deleting the registration or the project (Google's thirty-day restore window, then nothing but the registrant contact and support).\n", p.Projects[netKey], strings.Join(registered, ", "), strings.Join(registered, ", "))
 	}
@@ -2219,7 +2170,7 @@ func destroyJournalLine(p *org.Placement, keepNet bool, now time.Time) string {
 		return fmt.Sprintf("- %s: bedrock org destroy took the root organization's keeping off GitHub: the release app's credentials, the organization's ruleset on version tags, the infrastructure app's key in this repository's environment and the plan its ruleset required. The repositories and the apps stay.\n", now.Format("2006-01-02 15:04Z"))
 	}
 	if p.IsRoot() {
-		return fmt.Sprintf("- %s: bedrock org destroy deleted the root organization's root project (%s) and folder, its zones deleted ahead of it (their name servers free at once) and its spend budget, where one stood, off the billing account: Google holds the project for 30 days, its id never returns. The GitHub repository and the apps stay.\n", now.Format("2006-01-02 15:04Z"), p.RootProject())
+		return fmt.Sprintf("- %s: bedrock org destroy deleted the root organization's root project (%s) and folder, its zones deleted ahead of it (their name servers free at once) and its spend budgets (the one on the organizations' folders, and the one on the whole account where one stood) off the billing account: Google holds the project for 30 days, its id never returns. The GitHub repository and the apps stay.\n", now.Format("2006-01-02 15:04Z"), p.RootProject())
 	}
 	var ids []string
 	for _, key := range destroyedProjectKeys(p) {
@@ -2228,7 +2179,7 @@ func destroyJournalLine(p *org.Placement, keepNet bool, now time.Time) string {
 		}
 		ids = append(ids, p.Projects[key])
 	}
-	line := fmt.Sprintf("- %s: bedrock org destroy deleted the organization's projects (%s) and its spend budget off the billing account: Google holds them for 30 days, their ids never return. The GitHub repositories stay.", now.Format("2006-01-02 15:04Z"), strings.Join(ids, ", "))
+	line := fmt.Sprintf("- %s: bedrock org destroy deleted the organization's projects (%s): Google holds them for 30 days, their ids never return. The GitHub repositories stay.", now.Format("2006-01-02 15:04Z"), strings.Join(ids, ", "))
 	if keepNet {
 		line += fmt.Sprintf(" The network project %s was kept with its registrations and nothing else: 2-net was destroyed inside it.", p.Projects[netKey])
 	}
@@ -2269,6 +2220,7 @@ func destroyEpilogue(p *org.Placement, keepNet bool) string {
 	if keepNet {
 		fmt.Fprintf(&b, "The network project %s stays with its registrations and nothing else: 2-net's zones, load balancer and certificates are gone, and the domains registered there do not resolve until a zone stands elsewhere and each registration is pointed at it. A registration cannot move to another project: transfer it out (sixty days after it was registered, after an unlock, with a year added at the new registrar's price), or give it up by deleting it or the project (Google's thirty-day restore window). bedrock org check here lists each registration, where it points and whether a zone answers for it.\n", p.Projects[netKey])
 	}
+	b.WriteString("The root organization's spend budget still counts the organization's folder: its apply takes the folder out once the organization's entry is out of that organization's placement.json (hostingOrganizations).\n")
 	b.WriteString("To start over: the organization's entry out of the root organization's placement.json (hostingOrganizations), then bedrock org create there again, which chooses a new boot project suffix, and its pull request (0-bootstrap/README.md, \"Destroying the organization\").\n")
 
 	return b.String()

@@ -1,10 +1,11 @@
-// budget.go is the spend budget a placement names: a hosting organization's on its own
-// folder, made by the root organization's creation, and a root organization's on the
-// whole billing account, where its placement names one, made by the bootstrap or by the
-// apply; both kept by the root organization's apply, with alerts at half, nine tenths
-// and the whole of the amount to the billing account's administrators and users, which
-// is whom Cloud Billing mails when a budget names no channel. A budget sends alerts and
-// stops nothing.
+// budget.go is the spend budgets a root organization's placement names: the one on its
+// own folder and each of its hosting organizations' folders, made by the bootstrap, and
+// the one on the whole billing account, where its placement names one, made by the
+// bootstrap or by the apply; both kept by the root organization's apply, with alerts at
+// half, nine tenths and the whole of the amount to the billing account's administrators
+// and users, which is whom Cloud Billing mails when a budget names no channel. A hosting
+// organization names no budget: its root organization's counts its folder. A budget
+// sends alerts and stops nothing.
 
 package org
 
@@ -39,9 +40,10 @@ type Budget struct {
 // whole of the amount.
 var BudgetThresholds = []float64{0.5, 0.9, 1}
 
-// HostingBudgetName names a hosting organization's budget, the one on its folder.
-func HostingBudgetName(prefix string) string {
-	return prefix + " organization"
+// OrganizationsBudgetName names a root organization's budget on its own folder and each
+// of its hosting organizations' folders.
+func OrganizationsBudgetName(prefix string) string {
+	return prefix + " organizations"
 }
 
 // TotalBudgetName names a root organization's budget, the one on the whole billing
@@ -50,10 +52,16 @@ func TotalBudgetName(prefix string) string {
 	return prefix + " billing account"
 }
 
-// HostingBudget is a hosting organization's budget: the amount its record names, on its
-// own folder.
-func HostingBudget(prefix string, units int64, folder string) Budget {
-	return Budget{DisplayName: HostingBudgetName(prefix), Units: units, Ancestors: []string{"folders/" + folder}, Thresholds: slices.Clone(BudgetThresholds)}
+// OrganizationsBudget is a root organization's budget on the organizations' folders: the
+// amount its placement names (organizationsMonthlyBudget), counting each folder given, in
+// the order given.
+func OrganizationsBudget(prefix string, units int64, folders []string) Budget {
+	ancestors := make([]string, 0, len(folders))
+	for _, folder := range folders {
+		ancestors = append(ancestors, "folders/"+folder)
+	}
+
+	return Budget{DisplayName: OrganizationsBudgetName(prefix), Units: units, Ancestors: ancestors, Thresholds: slices.Clone(BudgetThresholds)}
 }
 
 // TotalBudget is a root organization's budget, where its placement names one: the amount

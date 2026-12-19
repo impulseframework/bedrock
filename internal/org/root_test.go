@@ -59,6 +59,8 @@ func TestRootPlacementValidate(t *testing.T) {
 		{name: "a default branch that is not a name", mutate: func(p *Placement) { p.GithubDefaultBranch = "main: x" }, wantErr: `githubDefaultBranch "main: x" is not a branch name bedrock can write into a workflow and a trigger`},
 		{name: "no whole-account budget", mutate: func(p *Placement) { p.MonthlyBudget = 0 }},
 		{name: "a negative budget", mutate: func(p *Placement) { p.MonthlyBudget = -1 }, wantErr: "monthlyBudget -1 is not a positive whole number: a root organization names its spend budget on the whole billing account in whole units of the account's currency a month, or leaves monthlyBudget out and keeps none"},
+		{name: "no organizations budget", mutate: func(p *Placement) { p.OrganizationsMonthlyBudget = 0 }, wantErr: "organizationsMonthlyBudget is missing or not positive: the spend budget on this organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month, which the bootstrap makes and the apply keeps"},
+		{name: "a negative organizations budget", mutate: func(p *Placement) { p.OrganizationsMonthlyBudget = -1 }, wantErr: "organizationsMonthlyBudget is missing or not positive: the spend budget on this organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month, which the bootstrap makes and the apply keeps"},
 		{name: "an apps domain", mutate: func(p *Placement) { p.AppsDomain = "apps.imp.example" }, wantErr: "appsDomain is set, and a root organization has no use for it: it holds no application and no environment"},
 		{name: "a Spanner configuration", mutate: func(p *Placement) { p.Spanner.Config = "nam6" }, wantErr: "spanner.config is set, and a root organization has no use for it"},
 		{name: "the release app, its slug and its key's version", mutate: func(p *Placement) {
@@ -269,7 +271,8 @@ func TestValidateDraftNames(t *testing.T) {
 
 // TestValidateDraftNoBudget: the placement the bootstrap drafts without --monthly-budget
 // names no spend budget on the whole billing account, and passes: a root organization may
-// leave it to another root organization on the same billing account.
+// leave it to another root organization on the same billing account. The amount of the
+// one budget on its own folder and its hosting organizations' folders it must name.
 func TestValidateDraftNoBudget(t *testing.T) {
 	t.Parallel()
 
@@ -278,8 +281,13 @@ func TestValidateDraftNoBudget(t *testing.T) {
 		BillingAccount: "000000-AAAAAA-BBBBBB", BreakGlassAccount: "break-glass@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
 		SourceRepo: "imr-root-infrastructure", Regions: []Region{{Name: "us-central1", Code: "uc1"}}, KeyOperators: []string{"group:key-operators@imp.example"},
 		Labels: map[string]string{"bedrock-lab": "true"}, BedrockVersion: "v0.4.0", BedrockSHA256: strings.Repeat("0", 64), Domains: map[string]Domain{"clientbay.example": {}},
+		OrganizationsMonthlyBudget: 1000,
 	}
 	if err := p.ValidateDraft(); err != nil {
 		t.Errorf("ValidateDraft() with no monthlyBudget = %v, want none", err)
+	}
+	p.OrganizationsMonthlyBudget = 0
+	if err := p.ValidateDraft(); err == nil || !strings.Contains(err.Error(), "organizationsMonthlyBudget is missing or not positive: the spend budget on this organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month, which the bootstrap makes and the apply keeps") {
+		t.Errorf("ValidateDraft() with no organizationsMonthlyBudget = %v, want %q", err, "organizationsMonthlyBudget is missing or not positive: the spend budget on this organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month, which the bootstrap makes and the apply keeps")
 	}
 }

@@ -46,7 +46,7 @@ func TestOrgCreate(t *testing.T) {
 	}
 
 	// The person fills in what is the organization's own.
-	h.AppsDomain, h.Spanner.Config, h.MonthlyBudget = "apps.rgb.example", "nam10", 500
+	h.AppsDomain, h.Spanner.Config = "apps.rgb.example", "nam10"
 	h.Regions[1] = org.Region{Name: "us-west3", Code: "uw3"}
 	h.TeamGroups = map[string]string{"tst": "team-tst@imp.example", "stg": "team-stg@imp.example", "prd": "team-prd@imp.example"}
 	if err := h.Write(record); err != nil {
@@ -70,9 +70,8 @@ func TestOrgCreate(t *testing.T) {
 		"The merge of this pull request creates rgb, as the creating identity (imr-create-gbl-tofu@imr-root-gbl-core-c3d4.iam.gserviceaccount.com):",
 		"Nothing is granted by hand before the merge: the creating identity holds Folder Creator at the",
 		"Billing Account Administrator on this organization's billing account\n(012345-6789AB-CDEF01), which rgb is billed to, since the bootstrap",
-		"  - its spend budget on the billing account, 500 a month in the account's currency on its\n    folder (monthlyBudget)",
-		"makes its spend\nbudget (500 a month in the account's currency, monthlyBudget) on its folder",
-		"After the merge, for the new organization: its role groups follow as its README\nsays.",
+		"  - its folder added to the folders this organization's spend budget \"imr organizations\" counts on the\n    billing account (1000 a month in the account's currency for all of them,\n    organizationsMonthlyBudget here), before its first applies, which this organization's\n    apply keeps;",
+		"adds the new\nfolder to this organization's spend budget, which the apply keeps. After the merge, for\nthe new organization: its role groups follow as its README says.",
 	}
 	for _, want := range wantOut {
 		if !strings.Contains(out, want) {
@@ -129,7 +128,7 @@ func TestOrgCreateAppPrefix(t *testing.T) {
 	// The person fills in what is the organization's own; the word is taken out, as in a
 	// record written before bedrock filled it in.
 	h.GithubAppPrefix = ""
-	h.AppsDomain, h.Spanner.Config, h.MonthlyBudget = "apps.rgb.example", "nam10", 500
+	h.AppsDomain, h.Spanner.Config = "apps.rgb.example", "nam10"
 	h.Regions[1] = org.Region{Name: "us-west3", Code: "uw3"}
 	h.TeamGroups = map[string]string{"tst": "team-tst@imp.example", "stg": "team-stg@imp.example", "prd": "team-prd@imp.example"}
 	if err := h.Write(record); err != nil {
@@ -182,7 +181,7 @@ func TestOrgCreateBillingAccount(t *testing.T) {
 
 	// The person fills in what is the organization's own, and names another account.
 	h.BillingAccount = "ABCDEF-012345-6789AB"
-	h.AppsDomain, h.Spanner.Config, h.MonthlyBudget = "apps.rgb.example", "nam10", 500
+	h.AppsDomain, h.Spanner.Config = "apps.rgb.example", "nam10"
 	h.Regions[1] = org.Region{Name: "us-west3", Code: "uw3"}
 	h.TeamGroups = map[string]string{"tst": "team-tst@imp.example", "stg": "team-stg@imp.example", "prd": "team-prd@imp.example"}
 	if err := h.Write(record); err != nil {

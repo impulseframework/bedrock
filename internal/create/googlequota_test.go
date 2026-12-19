@@ -52,7 +52,7 @@ func TestNewGoogleSplitsTheQuotaProjectFromStorage(t *testing.T) {
 // nothing, and with no quota project it opens no client with anything. A quota project
 // handed to the storage client would otherwise show at the break-glass account's terminal
 // alone, as the refusal TestNewGoogleSplitsTheQuotaProjectFromStorage reads; one taken
-// off another client, as that API's refusal of a person's credentials. The ten
+// off another client, as that API's refusal of a person's credentials. The nine
 // constructors are the package's variables, which hold functions here that record what
 // NewGoogleBilledTo's set calls them with (recordGoogleOpenings) and open each client
 // without credentials and without a network. The process's default credentials are named
@@ -77,7 +77,7 @@ func TestNewGoogleBilledToKeepsTheQuotaProjectOffStorage(t *testing.T) {
 			quotaProject: project,
 			want: map[string][][]option.ClientOption{
 				"folders": billed, "projects": billed, "iam": billed, "billing": billed, "services": billed, "servicesBeta": billed,
-				"storage": nothing, "secrets": billed, "dns": billed, "budgets": billed,
+				"storage": nothing, "secrets": billed, "dns": billed,
 			},
 		},
 		{
@@ -85,7 +85,7 @@ func TestNewGoogleBilledToKeepsTheQuotaProjectOffStorage(t *testing.T) {
 			quotaProject: "",
 			want: map[string][][]option.ClientOption{
 				"folders": nothing, "projects": nothing, "iam": nothing, "billing": nothing, "services": nothing, "servicesBeta": nothing,
-				"storage": nothing, "secrets": nothing, "dns": nothing, "budgets": nothing,
+				"storage": nothing, "secrets": nothing, "dns": nothing,
 			},
 		},
 	}
@@ -112,7 +112,7 @@ func TestNewGoogleBilledToKeepsTheQuotaProjectOffStorage(t *testing.T) {
 // storage client too, with the options it is given, in the order given and with nothing
 // else, and with nothing when it is given none. NewGoogleAs gives it the creating
 // identity's token source, and a client opened without it would act as the process's own
-// identity, which shows at that client's first call alone. The ten constructors are the
+// identity, which shows at that client's first call alone. The nine constructors are the
 // package's variables, which hold functions here that record what NewGoogle's set calls
 // them with (recordGoogleOpenings) and open each client without credentials and without a
 // network. The process's default credentials are named by a file that is not there, so a
@@ -246,12 +246,6 @@ func TestEveryClientOpensWithItsOwnOptions(t *testing.T) {
 				opts.dns = refused()
 			},
 			wantErr: "dns.NewService()",
-		},
-		"budgets": {
-			refuse: func(opts *googleOptions) {
-				opts.budgets = refused()
-			},
-			wantErr: "billingbudgets.NewService()",
 		},
 	}
 

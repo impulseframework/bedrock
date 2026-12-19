@@ -51,7 +51,7 @@ func (granted) Close() error {
 func draft() *org.Placement {
 	return &org.Placement{
 		Kind: org.RootKind, Prefix: "imr", OrganizationDomain: "imp.example", OrganizationID: "123456789012", DirectoryCustomerID: "C0a1b2c3d",
-		BillingAccount: "012345-6789AB-CDEF01", MonthlyBudget: 1500, BreakGlassAccount: "bedrock@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
+		BillingAccount: "012345-6789AB-CDEF01", MonthlyBudget: 1500, OrganizationsMonthlyBudget: 1000, BreakGlassAccount: "bedrock@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
 		SourceRepo: "imr-root-infrastructure", Regions: []org.Region{{Name: "us-central1", Code: "uc1"}},
 		Domains: map[string]org.Domain{"clientbay.example": {}}, KeyOperators: []string{"group:key-operators@imp.example"},
 		BedrockVersion: "v0.5.0", BedrockSHA256: strings.Repeat("ab", 32), Labels: map[string]string{"bedrock-lab": "true"},

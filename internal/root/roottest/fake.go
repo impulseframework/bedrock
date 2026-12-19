@@ -121,9 +121,8 @@ type Fake struct {
 	Numbers        map[string]string
 	Accounts       map[string]bool
 	Buckets        map[string]bool
-	// SpendBudgets are the billing accounts' budgets (budgets.Client, which the creation
-	// seam shares), by billing account id; BudgetIdentities the identities the Budgets
-	// API was opened as.
+	// SpendBudgets are the billing accounts' budgets (budgets.Client), by billing account
+	// id; BudgetIdentities the identities the Budgets API was opened as.
 	SpendBudgets     map[string][]org.Budget
 	BudgetIdentities []string
 	// Datasets are BigQuery's datasets by "project/id" to location; DatasetTables the

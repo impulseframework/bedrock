@@ -190,7 +190,7 @@ func (p *Placement) validateNoCloud() error {
 		}
 	}
 	for name, set := range map[string]bool{
-		"monthlyBudget": p.MonthlyBudget != 0, "regions": len(p.Regions) > 0, "domains": len(p.Domains) > 0,
+		"monthlyBudget": p.MonthlyBudget != 0, "organizationsMonthlyBudget": p.OrganizationsMonthlyBudget != 0, "regions": len(p.Regions) > 0, "domains": len(p.Domains) > 0,
 		"hostingOrganizations": len(p.HostingOrganizations) > 0, "keyOperators": len(p.KeyOperators) > 0,
 		"projects": len(p.Projects) > 0, "projectNumbers": len(p.ProjectNumbers) > 0, "labels": len(p.Labels) > 0, "contactDomains": len(p.ContactDomains) > 0,
 	} {

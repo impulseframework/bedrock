@@ -110,19 +110,25 @@ type engine struct {
 	// policies is the Org Policy client; created are the hosting organizations this run
 	// created, by prefix, with their placements as recorded, for the policies section,
 	// and createdFolders their own folders, which the section compares before the
-	// hand-off records them; policiesSet are the ones whose creation set their policies
-	// itself in this run, before its push (creations), which the section passes over.
+	// hand-off records them and which the organizations' spend budget counts, written at
+	// a creation's hook once the seed made the folder; policiesSet are the ones whose
+	// creation set their policies itself in this run, before its push (creations), which
+	// the section passes over.
 	policies       OrgPolicies
 	created        map[string]*org.Placement
 	createdFolders map[string]string
 	policiesSet    map[string]bool
-	secrets        Secrets
-	dns            DNS
-	builds         Builds
-	iam            IAM
-	budgets        budgets.Client
-	datasets       Datasets
-	gh             *github.Client
+	// ownFolder is the root organization's own folder as folder found it, once looked
+	// for (ownFolderRead), so that the run looks once and notes its absence once.
+	ownFolder     string
+	ownFolderRead bool
+	secrets       Secrets
+	dns           DNS
+	builds        Builds
+	iam           IAM
+	budgets       budgets.Client
+	datasets      Datasets
+	gh            *github.Client
 	// actionsApp is the id of GitHub Actions' own app, the reporter of a library's
 	// checks, read once; libraryIDs are the ids of the libraries' repositories that
 	// stand, by name, which an organization secret names its readers by.
@@ -922,8 +928,13 @@ func holds(bindings []org.Binding, role, member string) bool {
 	return false
 }
 
-// folder finds the organization's folder; empty, with a note, when there is none yet.
+// folder finds the organization's folder; empty, with a note, when there is none yet. The
+// answer is remembered for the run: the grants and the organizations' spend budget both
+// read it.
 func (e *engine) folder(ctx context.Context) (string, error) {
+	if e.ownFolderRead {
+		return e.ownFolder, nil
+	}
 	folder, err := e.google.FindFolder(ctx, "organizations/"+e.p.OrganizationID, e.p.Prefix)
 	if err != nil {
 		return "", err
@@ -931,6 +942,7 @@ func (e *engine) folder(ctx context.Context) (string, error) {
 	if folder == "" {
 		e.note("no folder named " + e.p.Prefix + " at the organization node: the bootstrap makes it, and the runners' reads on it wait")
 	}
+	e.ownFolder, e.ownFolderRead = folder, true
 
 	return folder, nil
 }
@@ -1503,8 +1515,11 @@ func (e *engine) apps(ctx context.Context) error {
 // as the creating identity, and records the hand-off. The organization policies are the
 // applier's to set, and the creation calls back for them at the two steps they are due:
 // the one on the organization's own folder once the seed stands, before the first
-// applies, and the baseline on the four folders once 1-org's first apply has made them,
-// before the push the new organization's own apply trigger runs on.
+// applies, beside the new folder added to the folders the organizations' spend budget
+// counts (as e.budgets, the creating identity in an apply trigger's run), so the
+// organization's spend is counted before its first project exists; and the baseline on
+// the four folders once 1-org's first apply has made them, before the push the new
+// organization's own apply trigger runs on.
 func (e *engine) creations(ctx context.Context) error {
 	pending := e.p.Pending()
 	if len(pending) == 0 {
@@ -1516,7 +1531,19 @@ func (e *engine) creations(ctx context.Context) error {
 	for _, record := range pending {
 		fmt.Fprintf(e.out, "%s: creates the hosting organization %s\n", sectionCreations, record.Prefix)
 		seeded := func(ctx context.Context, folder string) error {
-			return e.setPolicies(ctx, record.Prefix, OrganizationFolderPolicies(folder))
+			if err := e.setPolicies(ctx, record.Prefix, OrganizationFolderPolicies(folder)); err != nil {
+				return err
+			}
+			if e.createdFolders == nil {
+				e.createdFolders = map[string]string{}
+			}
+			e.createdFolders[record.Prefix] = folder
+			got, err := e.budgets.Budgets(ctx, e.p.BillingAccount)
+			if err != nil {
+				return err
+			}
+
+			return e.keepOrganizationsBudget(ctx, got)
 		}
 		organized := func(ctx context.Context, h *org.Placement) error {
 			if err := e.baseline(ctx, h); err != nil {
@@ -1542,9 +1569,11 @@ func (e *engine) creations(ctx context.Context) error {
 		e.report.Created = append(e.report.Created, Creation{Prefix: record.Prefix, PullRequest: res.PullRequest, Already: res.Already})
 		if e.created == nil {
 			e.created = map[string]*org.Placement{}
-			e.createdFolders = map[string]string{}
 		}
 		e.created[record.Prefix] = res.Placement
+		if e.createdFolders == nil {
+			e.createdFolders = map[string]string{}
+		}
 		e.createdFolders[record.Prefix] = res.Marker.OrganizationFolder
 	}
 

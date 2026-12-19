@@ -205,6 +205,13 @@ func (d *Desired) TotalBudget() (org.Budget, bool) {
 	return org.TotalBudget(d.p.Prefix, d.p.MonthlyBudget), true
 }
 
+// OrganizationsBudget is the root organization's one spend budget on the folders given,
+// its own and its hosting organizations': the amount the placement names
+// (organizationsMonthlyBudget).
+func (d *Desired) OrganizationsBudget(folders []string) org.Budget {
+	return org.OrganizationsBudget(d.p.Prefix, d.p.OrganizationsMonthlyBudget, folders)
+}
+
 // FolderRoles are the roles the two runners hold on the organization's folder: the reads
 // bedrock org check's leftover report takes, and for the applier the folder's bindings,
 // which it keeps (Folder IAM Admin); nothing above the folder is either's.

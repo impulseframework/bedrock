@@ -487,7 +487,6 @@ func creating(t *testing.T) (*world, *root.RunClients, string) {
 		TeamGroups:     map[string]string{"tst": "team-tst@imp.example", "stg": "team-stg@imp.example", "prd": "team-prd@imp.example"},
 		ContactDomains: []string{"@imp.example"},
 		Projects:       map[string]string{"boot": "rgb-boot-gbl-core-e5f6"},
-		MonthlyBudget:  500,
 	}
 	if err := org.Fill(w.p, record); err != nil {
 		t.Fatal(err)
@@ -515,6 +514,34 @@ func creating(t *testing.T) (*world, *root.RunClients, string) {
 	}
 
 	return w, rc, dir
+}
+
+// organizationsBudgetFolders are the folders the root organization's budget on the
+// organizations' folders counts on the world's billing account.
+func organizationsBudgetFolders(t *testing.T, w *world) []string {
+	t.Helper()
+
+	for _, b := range w.fake.SpendBudgets[w.p.BillingAccount] {
+		if b.DisplayName == org.OrganizationsBudgetName(w.p.Prefix) {
+			return b.Ancestors
+		}
+	}
+	t.Fatalf("no budget %q stands: %+v", org.OrganizationsBudgetName(w.p.Prefix), w.fake.SpendBudgets[w.p.BillingAccount])
+
+	return nil
+}
+
+// createdRgbFolder is the folder the creation made for rgb at the organization node, as
+// a budget names it.
+func createdRgbFolder(t *testing.T, w *world) string {
+	t.Helper()
+
+	folder := w.fake.Folders["organizations/"+w.p.OrganizationID+"|rgb"]
+	if folder == "" {
+		t.Fatal("the creation made no folder rgb at the organization node")
+	}
+
+	return "folders/" + folder
 }
 
 // TestApplyRunCreated: an apply that creates a hosting organization names it and its
@@ -551,6 +578,52 @@ func TestApplyRunCreated(t *testing.T) {
 		}
 		if _, err := w.fake.Read(context.Background(), w.p.StateBucket, root.MarkerObject); err != nil {
 			t.Errorf("the finished apply left no marker: %v", err)
+		}
+		if got, want := organizationsBudgetFolders(t, w), []string{"folders/100", "folders/123456789012345", createdRgbFolder(t, w)}; !slices.Equal(got, want) {
+			t.Errorf("the budget %q counts %v, want %v", "imr organizations", got, want)
+		}
+		if want := w.p.CreatingIdentity(); !slices.Equal(w.fake.BudgetIdentities, []string{want}) {
+			t.Errorf("the apply opened the Budgets API as %v, want as the creating identity %s", w.fake.BudgetIdentities, want)
+		}
+	})
+
+	t.Run("a creation that stops after its seed", func(t *testing.T) {
+		t.Parallel()
+
+		w, rc, dir := creating(t)
+		// The creation grants the new identities Billing Account User after its first
+		// apply, past the seed and the hook that adds the folder to the budget.
+		stop := errors.New("refused in this test")
+		w.fake.Refuse["GrantBillingAccount"] = stop
+		var out bytes.Buffer
+		if err := apply(w, rc, dir, &out); !errors.Is(err, stop) {
+			t.Fatalf("ApplyRun() of a creation that stops = %v, want the stop's error\n%s", err, out.String())
+		}
+		three := []string{"folders/100", "folders/123456789012345", createdRgbFolder(t, w)}
+		if got := organizationsBudgetFolders(t, w); !slices.Equal(got, three) {
+			t.Errorf("after the stopped creation, the budget %q counts %v, want %v", "imr organizations", got, three)
+		}
+
+		// The next push finishes the creation; the budget still counts the three folders,
+		// and a check while the hand-off waits is clean.
+		delete(w.fake.Refuse, "GrantBillingAccount")
+		out.Reset()
+		if err := apply(w, rc, dir, &out); err != nil {
+			t.Fatalf("ApplyRun() after the stop error = %v\n%s", err, out.String())
+		}
+		if got := organizationsBudgetFolders(t, w); !slices.Equal(got, three) {
+			t.Errorf("after the creation finished, the budget %q counts %v, want %v", "imr organizations", got, three)
+		}
+		p, err := org.ReadPlacement(filepath.Join(dir, org.PlacementFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		check, err := root.Run(context.Background(), w.clients, &root.Request{Placement: p, Dir: dir, Mode: root.Check, Commit: "abc1234", GitHubToken: "test-token"}, io.Discard)
+		if err != nil {
+			t.Fatalf("Run(Check) error = %v", err)
+		}
+		if !check.Clean() {
+			t.Errorf("the check while the hand-off waits is not clean: %v", whats(check))
 		}
 	})
 

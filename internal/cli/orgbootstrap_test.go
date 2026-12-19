@@ -149,7 +149,7 @@ func TestOrgBootstrap(t *testing.T) {
 	t.Setenv(github.TokenEnv, "test-token")
 	d, fake, srv, brought := bootstrapWorld(t)
 	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
-	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--domain", "clientbay.example", "--key-operator", "group:key-operators@imp.example", "--label", "bedrock-lab=true", "--no-browser"}, brought...)
+	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500", "--domain", "clientbay.example", "--key-operator", "group:key-operators@imp.example", "--label", "bedrock-lab=true", "--no-browser"}, brought...)
 	out, err := execute(d, "", args...)
 	if err != nil {
 		t.Fatalf("org bootstrap = %v; printed:\n%s", err, out)
@@ -187,6 +187,10 @@ func TestOrgBootstrap(t *testing.T) {
 	if !fake.Projects[p.Projects[org.RootProjectKey]] {
 		t.Errorf("the project is not there: %v", fake.Projects)
 	}
+	if p.OrganizationsMonthlyBudget != 1000 {
+		t.Errorf("the placement names organizationsMonthlyBudget %d, want 1000", p.OrganizationsMonthlyBudget)
+	}
+	assertOrganizationsBudget(t, fake)
 
 	out, err = execute(d, "", "org", "bootstrap", dir, "--no-browser")
 	if err != nil {
@@ -207,7 +211,7 @@ func TestOrgBootstrap(t *testing.T) {
 	}
 	// Each of these names what the file records too, and counts when it was given,
 	// whatever the value: --region us-central1 is the default, named.
-	for _, flag := range [][]string{{"--region", "us-central1"}, {"--monthly-budget", "2000"}, {"--default-branch", "main"}, {"--approving-reviews", "2"}} {
+	for _, flag := range [][]string{{"--region", "us-central1"}, {"--monthly-budget", "2000"}, {"--organizations-monthly-budget", "1000"}, {"--default-branch", "main"}, {"--approving-reviews", "2"}} {
 		_, err = execute(d, "", "org", "bootstrap", dir, flag[0], flag[1], "--no-browser")
 		if want := "already records the imr root organization, and names everything: run again without " + flag[0] + ", or start in an empty directory"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("org bootstrap with %s %s = %v, want %q", flag[0], flag[1], err, want)
@@ -217,13 +221,13 @@ func TestOrgBootstrap(t *testing.T) {
 
 // TestOrgBootstrapNoBudget: with no terminal and no --monthly-budget, the bootstrap
 // finishes, and the root organization names no spend budget on the whole billing account
-// and keeps none.
+// and keeps none; the one on the organizations' folders stands.
 func TestOrgBootstrapNoBudget(t *testing.T) {
 	// No t.Parallel(): the Bot Account's token is read from the process environment.
 	t.Setenv(github.TokenEnv, "test-token")
 	d, fake, _, brought := bootstrapWorld(t)
 	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
-	out, err := execute(d, "", append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--no-browser"}, brought...)...)
+	out, err := execute(d, "", append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--no-browser"}, brought...)...)
 	if err != nil {
 		t.Fatalf("org bootstrap = %v; printed:\n%s", err, out)
 	}
@@ -236,6 +240,27 @@ func TestOrgBootstrapNoBudget(t *testing.T) {
 			t.Errorf("the billing account holds the budget %+v, want none named %q", b, org.TotalBudgetName("imr"))
 		}
 	}
+	assertOrganizationsBudget(t, fake)
+}
+
+// assertOrganizationsBudget fails the test unless the billing account holds the spend
+// budget on the organizations' folders, 1000 a month, on the root organization's folder
+// alone: the bootstrap's, before any hosting organization is created.
+func assertOrganizationsBudget(t *testing.T, fake *roottest.Fake) {
+	t.Helper()
+
+	name := org.OrganizationsBudgetName("imr")
+	for _, b := range fake.SpendBudgets["012345-6789AB-CDEF01"] {
+		if b.DisplayName != name {
+			continue
+		}
+		if b.Units != 1000 || !slices.Equal(b.Ancestors, []string{"folders/900000000001"}) {
+			t.Errorf("the billing account holds the budget %+v, want %q of 1000 a month on folders/900000000001 alone", b, name)
+		}
+
+		return
+	}
+	t.Errorf("the billing account holds %+v, want the budget %q", fake.SpendBudgets["012345-6789AB-CDEF01"], name)
 }
 
 // assertNoBudgetNamed fails the test when the placement.json the bootstrap wrote in dir
@@ -252,9 +277,11 @@ func assertNoBudgetNamed(t *testing.T, dir string) {
 	}
 }
 
-// TestOrgBootstrapPrompts: at a terminal, the prefix and the GitHub organization are
-// asked for and the token is typed without echo; the spend budget is not asked for, and
-// with no --monthly-budget the root organization names none.
+// TestOrgBootstrapPrompts: at a terminal, the prefix, the GitHub organization and the
+// spend budget on the organizations' folders are asked for and the token is typed without
+// echo; the spend budget on the whole billing account is not asked for, and with no
+// --monthly-budget the root organization names none. An answer that is not a positive
+// whole number is refused.
 func TestOrgBootstrapPrompts(t *testing.T) {
 	t.Setenv(github.TokenEnv, "")
 	d, _, _, brought := bootstrapWorld(t)
@@ -265,13 +292,14 @@ func TestOrgBootstrapPrompts(t *testing.T) {
 		return []byte("test-token\n"), nil
 	}
 	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
-	out, err := execute(d, "imr\nimp-example\n", append([]string{"org", "bootstrap", dir, "--no-browser"}, brought...)...)
+	out, err := execute(d, "imr\nimp-example\n1000\n", append([]string{"org", "bootstrap", dir, "--no-browser"}, brought...)...)
 	if err != nil {
 		t.Fatalf("org bootstrap = %v; printed:\n%s", err, out)
 	}
 	for _, want := range []string{
 		"The prefix the root organization's names start with (2 to 4 lowercase characters, a letter first):",
 		"The GitHub organization's login (the Bot Account is an owner of it):",
+		"The spend budget on the organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month (alerts at 50, 90 and 100 percent of it go to the account's administrators and users):",
 		"The GitHub Bot Account's token (a classic personal access token; it goes into Secret Manager and nowhere else): ",
 		"Bootstrapped the imr root organization as bedrock@imp.example",
 	} {
@@ -283,6 +311,16 @@ func TestOrgBootstrapPrompts(t *testing.T) {
 		t.Errorf("printed:\n%s\nwant no question about the spend budget (%q)", out, absent)
 	}
 	assertNoBudgetNamed(t, dir)
+	written, err := os.ReadFile(filepath.Join(dir, "placement.json"))
+	if err != nil || !strings.Contains(string(written), `"organizationsMonthlyBudget": 1000`) {
+		t.Errorf("the placement the bootstrap wrote (%v):\n%s\nwant it to name \"organizationsMonthlyBudget\": 1000", err, written)
+	}
+
+	other := filepath.Join(t.TempDir(), "imr-root-infrastructure")
+	out, err = execute(d, "imr\nimp-example\nabc\n", append([]string{"org", "bootstrap", other, "--no-browser"}, brought...)...)
+	if want := `"abc" is not a positive whole number for --organizations-monthly-budget`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("org bootstrap answering abc = %v, want %q; printed:\n%s", err, want, out)
+	}
 }
 
 // TestOrgBootstrapRefusals: what the command refuses before anything is made, and why.
@@ -295,37 +333,39 @@ func TestOrgBootstrapRefusals(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{name: "no prefix and no terminal", args: []string{"--github-organization", "imp-example", "--monthly-budget", "1500"}, wantErr: "no --prefix given and no terminal to ask on"},
+		{name: "no prefix and no terminal", args: []string{"--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500"}, wantErr: "no --prefix given and no terminal to ask on"},
 		{name: "no GitHub organization and no terminal", args: []string{"--prefix", "imr"}, wantErr: "no --github-organization given and no terminal to ask on"},
-		{name: "no token and no terminal", env: "none", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500"}, wantErr: "no token of the GitHub Bot Account: set GITHUB_TOKEN to a classic personal access token of the Bot Account"},
+		{name: "no organizations' budget and no terminal", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500"}, wantErr: "no --organizations-monthly-budget given and no terminal to ask on"},
+		{name: "an organizations' budget that is not positive", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "-5"}, wantErr: "--organizations-monthly-budget -5 is not a positive whole number"},
+		{name: "no token and no terminal", env: "none", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500"}, wantErr: "no token of the GitHub Bot Account: set GITHUB_TOKEN to a classic personal access token of the Bot Account"},
 		{
 			name: "several organizations and no terminal",
 			prepare: func(d *deps) {
 				d.org.root.Discovery = (&fakeDiscovery{account: "bedrock@imp.example", orgs: []rootorg.Organization{{ID: "123456789012", Domain: "imp.example"}, {ID: "210987654321", Domain: "other.example"}}, billing: []rootorg.BillingAccount{{ID: "012345-6789AB-CDEF01", Open: true}}}).open
 			},
-			args:    []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500"},
+			args:    []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500"},
 			wantErr: "these credentials see 2 Google Cloud organizations and no terminal is here to choose on: pass --organization, one of 123456789012 (imp.example), 210987654321 (other.example)",
 		},
 		{
 			name: "an organization the credentials do not see",
-			args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--organization", "other.example"}, wantErr: "--organization other.example is none these credentials see: 123456789012 (imp.example)",
+			args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500", "--organization", "other.example"}, wantErr: "--organization other.example is none these credentials see: 123456789012 (imp.example)",
 		},
 		{
 			name: "no open billing account",
 			prepare: func(d *deps) {
 				d.org.root.Discovery = (&fakeDiscovery{account: "bedrock@imp.example", orgs: []rootorg.Organization{{ID: "123456789012", Domain: "imp.example"}}}).open
 			},
-			args:    []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500"},
+			args:    []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500"},
 			wantErr: "these credentials see no open billing account: the break-glass account holds Billing Account Administrator on the one the organization's projects link to",
 		},
-		{name: "a prefix that breaks the rule", args: []string{"--prefix", "Imr", "--github-organization", "imp-example", "--monthly-budget", "1500"}, wantErr: `prefix "Imr" is not 2 to 4 lowercase alphanumeric characters starting with a letter`},
-		{name: "a domain that is not bare", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--domain", "ClientBay.example"}, wantErr: `domains names "ClientBay.example", which is not a bare lowercase domain`},
-		{name: "a region of another shape", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--region", "global"}, wantErr: `"global" is not a region name of the shape <area>-<direction><number> (us-central1)`},
-		{name: "an app brought without its key", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--deployer-app", "5001"}, wantErr: "--deployer-app and --deployer-key go together: the App ID of the deployer app and the file holding its private key"},
+		{name: "a prefix that breaks the rule", args: []string{"--prefix", "Imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500"}, wantErr: `prefix "Imr" is not 2 to 4 lowercase alphanumeric characters starting with a letter`},
+		{name: "a domain that is not bare", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500", "--domain", "ClientBay.example"}, wantErr: `domains names "ClientBay.example", which is not a bare lowercase domain`},
+		{name: "a region of another shape", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500", "--region", "global"}, wantErr: `"global" is not a region name of the shape <area>-<direction><number> (us-central1)`},
+		{name: "an app brought without its key", args: []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500", "--deployer-app", "5001"}, wantErr: "--deployer-app and --deployer-key go together: the App ID of the deployer app and the file holding its private key"},
 		{
 			name:    "a bedrock built from a checkout",
 			prepare: func(d *deps) { d.version = nil },
-			args:    []string{"--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500"},
+			args:    []string{"--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500"},
 			wantErr: "this bedrock is (devel), which no placement can pin, and the root organization's triggers fetch the bedrock placement.json pins",
 		},
 	}
@@ -365,7 +405,7 @@ func TestOrgBootstrapRunAgainAsAnotherAccount(t *testing.T) {
 	t.Setenv(github.TokenEnv, "test-token")
 	d, fake, _, brought := bootstrapWorld(t)
 	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
-	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--no-browser"}, brought...)
+	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500", "--no-browser"}, brought...)
 	if out, err := execute(d, "", args...); err != nil {
 		t.Fatalf("org bootstrap = %v; printed:\n%s", err, out)
 	}
@@ -402,7 +442,7 @@ func writtenPlacement(t *testing.T) string {
 	}
 	p := &org.Placement{
 		Kind: org.RootKind, Prefix: "imr", OrganizationDomain: "imp.example", OrganizationID: "123456789012", DirectoryCustomerID: "C0a1b2c3d",
-		BillingAccount: "012345-6789AB-CDEF01", MonthlyBudget: 1500, BreakGlassAccount: "bedrock@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
+		BillingAccount: "012345-6789AB-CDEF01", MonthlyBudget: 1500, OrganizationsMonthlyBudget: 1000, BreakGlassAccount: "bedrock@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
 		SourceRepo: "imr-root-infrastructure", Regions: []org.Region{{Name: "us-central1", Code: "uc1"}},
 		Domains: map[string]org.Domain{"clientbay.example": {}}, KeyOperators: []string{"group:key-operators@imp.example"},
 		BedrockVersion: "v0.5.0", BedrockSHA256: strings.Repeat("ab", 32), Labels: map[string]string{"bedrock-lab": "true"},
@@ -473,7 +513,7 @@ func TestOrgBootstrapStoppedFirstRun(t *testing.T) {
 	breakGlass := d.org.root.Discovery
 	dir := filepath.Join(t.TempDir(), "imr-root-infrastructure")
 	fake.Refuse["CreateFolder"] = errors.New("the organization has reached its folder limit")
-	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--monthly-budget", "1500", "--no-browser"}, brought...)
+	args := append([]string{"org", "bootstrap", dir, "--prefix", "imr", "--github-organization", "imp-example", "--organizations-monthly-budget", "1000", "--monthly-budget", "1500", "--no-browser"}, brought...)
 	if out, err := execute(d, "", args...); err == nil || !strings.Contains(err.Error(), "the organization has reached its folder limit") {
 		t.Fatalf("the first run = %v, want the refusal of the folder; printed:\n%s", err, out)
 	}

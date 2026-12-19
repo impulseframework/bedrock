@@ -16,7 +16,6 @@ import (
 
 	"github.com/go-playground/errors/v5"
 
-	"github.com/impulseframework/bedrock/internal/budgets"
 	"github.com/impulseframework/bedrock/internal/create"
 	"github.com/impulseframework/bedrock/internal/create/createtest"
 	"github.com/impulseframework/bedrock/internal/deploy"
@@ -853,7 +852,7 @@ func TestOrgCommands(t *testing.T) {
 				"1. In a terminal, in the root organization's repository: bedrock org create imp, which\n     writes the record (organizations/imp/placement.json)",
 				"2. The merge, as the root organization's creating identity: the organization's folder at\n     the organization root (123456789012), the terraform folder under it, the boot project\n     imp-boot-gbl-core-<suffix>, the boot identity imp-boot-gbl-tofu with its roles on the\n     organization's folder and on the boot project, the break-glass account's (seed@imp.example) Folder Admin on it and the state\n     bucket imp-boot-gbl-state-<suffix>",
 				"the repository imp-example/imp-impulse-infrastructure with the rendered\n     foundation as its first push",
-				"the spend budget the record names (monthlyBudget) on\n     the organization's folder, which the root organization's apply keeps",
+				"bucket imp-boot-gbl-state-<suffix>; the organization's folder added to the folders the\n     root organization's spend budget counts, which that organization's apply keeps; the first",
 				"and nobody applies by hand.\nFrom then on the two Cloud Build triggers in the boot project",
 				"From then on the two Cloud Build triggers in the boot project (imp-boot-uc1-layers-plan and imp-boot-uc1-layers-apply)\napply every layer: a pull request plans the layers it touches as their plan identities and\nposts the plans on it",
 				"bedrock org check lists\nany grant on the organization's folder to a principal outside the organization.",
@@ -1745,11 +1744,12 @@ func TestOrgDestroy(t *testing.T) {
 		orgMember      = "serviceAccount:imp-org-gbl-tofu@imp-boot-gbl-core-a1b2.iam.gserviceaccount.com"
 		otherMember    = "serviceAccount:impx-org-gbl-tofu@impx-boot-gbl-core-e5f6.iam.gserviceaccount.com"
 		personMember   = "user:owner@imp.example"
-		budgetGone     = `Deleted the spend budget "imp organization" off billing account 012345-6789AB-CDEF01.`
 		billingOff     = "Took the boot and org identities' Billing Account User off billing account 012345-6789AB-CDEF01."
 		billingRefused = "if " + bootMember + " and " + orgMember + " still hold Billing Account User there, it is taken off in the Billing console."
 		journalEnd     = "Google holds them for 30 days, their ids never return. The GitHub repositories stay.\n"
-		refused        = "googleapi: Error 403: The caller does not have permission, forbidden"
+		// stillCounted is the epilogue's line on the root organization's spend budget.
+		stillCounted = "The root organization's spend budget still counts the organization's folder: its apply takes the folder out once the organization's entry is out of that organization's placement.json (hostingOrganizations).\n"
+		refused      = "googleapi: Error 403: The caller does not have permission, forbidden"
 	)
 	tests := []struct {
 		name       string
@@ -1791,6 +1791,9 @@ func TestOrgDestroy(t *testing.T) {
 		// role, joined with "+", none when the role is not to be changed.
 		wantBillingUsers []string
 		wantRevoke       string
+		// oldBudget seeds the spend budget an earlier release made on the organization's
+		// folder, which the destroy leaves standing.
+		oldBudget bool
 	}{
 		{
 			name:        "refuses without a terminal and without --yes",
@@ -1798,15 +1801,15 @@ func TestOrgDestroy(t *testing.T) {
 			wantErr:     "asks for the prefix typed back at the terminal, and this run has none: --yes stands in for it",
 			wantOut: []string{
 				warning, "imp-tst-gbl-core-1a2b (tst): every application's tst services, jobs, secrets, records and files, and the tst Spanner instance",
-				`Also gone: the folders, the spend budget "imp organization" on the organization's folder, the boot and org identities' Billing Account User on the billing account, the custom roles and the tags,`,
+				"Also gone: the folders, the boot and org identities' Billing Account User on the billing account, the custom roles and the tags, the org policies, the entitlements, the audit log sink, and on GitHub the rulesets and the operations environments. The repositories stay, with their code, pull requests and releases.",
 			},
 		},
 		{
-			name:             "takes the two identities' Billing Account User off the billing account right after the budget, before anything is destroyed, and no one else's",
+			name:             "takes the two identities' Billing Account User off the billing account first, before anything is destroyed, and no one else's",
 			interactive:      never,
 			args:             []string{"--yes"},
 			billingUsers:     []string{bootMember, otherMember, orgMember, personMember},
-			wantOut:          []string{budgetGone + "\n" + billingOff + "\n", "Destroyed 1-org.", "Deleted the imp organization's projects; a line went into JOURNAL.md."},
+			wantOut:          []string{billingOff + "\n", "Destroyed 1-org.", "Deleted the imp organization's projects; a line went into JOURNAL.md."},
 			wantRan:          12,
 			wantZonesGone:    []string{"zone " + netProject + "/" + appsZone, "zone " + netProject + "/" + vanityZone},
 			wantJournal:      journalEnd,
@@ -1877,20 +1880,21 @@ func TestOrgDestroy(t *testing.T) {
 			wantBillingUsers: []string{bootMember, orgMember},
 		},
 		{
-			name:          "destroys when the prefix is typed, and writes the journal",
+			name:          "destroys when the prefix is typed, writes the journal, and leaves an earlier release's spend budget on the folder standing",
 			interactive:   always,
 			in:            "imp\n",
-			wantOut:       []string{warning, `Deleted the spend budget "imp organization" off billing account 012345-6789AB-CDEF01.`, zonesAhead, "Deleted the zone imp-net-gbl-dns-example-dev (example.dev) ahead of the project", "Took github_repository.infrastructure out of 1-org's state", "Destroyed 1-org.", "Destroyed 0-bootstrap.", "Deleted the imp organization's projects; a line went into JOURNAL.md.", "To start over: the organization's entry out of the root organization's placement.json"},
+			wantOut:       []string{warning, zonesAhead, "Deleted the zone imp-net-gbl-dns-example-dev (example.dev) ahead of the project", "Took github_repository.infrastructure out of 1-org's state", "Destroyed 1-org.", "Destroyed 0-bootstrap.", "Deleted the imp organization's projects; a line went into JOURNAL.md.", stillCounted + "To start over: the organization's entry out of the root organization's placement.json"},
 			wantRan:       12,
 			wantZonesGone: []string{"zone " + netProject + "/" + appsZone, "zone " + netProject + "/" + vanityZone},
-			wantJournal:   "bedrock org destroy deleted the organization's projects (imp-boot-gbl-core-a1b2, imp-shr-gbl-core-7a8b, imp-net-gbl-core-9c0d, imp-spn-gbl-core-2e3f, imp-tst-gbl-core-1a2b, imp-stg-gbl-core-3c4d, imp-prd-gbl-core-5e6f) and its spend budget off the billing account: Google holds them for 30 days, their ids never return. The GitHub repositories stay.\n",
+			wantJournal:   "bedrock org destroy deleted the organization's projects (imp-boot-gbl-core-a1b2, imp-shr-gbl-core-7a8b, imp-net-gbl-core-9c0d, imp-spn-gbl-core-2e3f, imp-tst-gbl-core-1a2b, imp-stg-gbl-core-3c4d, imp-prd-gbl-core-5e6f): Google holds them for 30 days, their ids never return. The GitHub repositories stay.\n",
+			oldBudget:     true,
 		},
 		{
 			name:        "a run again with the boot project gone destroys no layer and says so",
 			bootGone:    true,
 			interactive: never,
 			args:        []string{"--yes"},
-			wantOut:     []string{`No spend budget "imp organization" stands on billing account 012345-6789AB-CDEF01: nothing to delete.`, "The boot project imp-boot-gbl-core-a1b2 is gone already, and with it the state bucket and every layer's state (Google holds the project for 30 days): the layers were destroyed on an earlier run, whose line the journal has, and nothing is left to destroy."},
+			wantOut:     []string{"The boot project imp-boot-gbl-core-a1b2 is gone already, and with it the state bucket and every layer's state (Google holds the project for 30 days): the layers were destroyed on an earlier run, whose line the journal has, and nothing is left to destroy."},
 			wantAbsent:  []string{"ahead of the project"},
 		},
 		{
@@ -1968,11 +1972,10 @@ func TestOrgDestroy(t *testing.T) {
 				`Took google_clouddomains_registration.this["example.dev"] out of 2-net's state`,
 				"Destroyed 2-net.",
 				"The network project imp-net-gbl-core-9c0d stays with its registrations and nothing else: 2-net's zones, load balancer and certificates are gone",
-				`No spend budget "imp organization" stands on billing account 012345-6789AB-CDEF01: nothing to delete.`,
 			},
 			wantAbsent:  []string{"ahead of the project"},
 			wantRan:     16,
-			wantJournal: "(imp-boot-gbl-core-a1b2, imp-shr-gbl-core-7a8b, imp-spn-gbl-core-2e3f, imp-tst-gbl-core-1a2b, imp-stg-gbl-core-3c4d, imp-prd-gbl-core-5e6f) and its spend budget off the billing account: Google holds them for 30 days, their ids never return. The GitHub repositories stay. The network project imp-net-gbl-core-9c0d was kept with its registrations and nothing else: 2-net was destroyed inside it.\n",
+			wantJournal: "(imp-boot-gbl-core-a1b2, imp-shr-gbl-core-7a8b, imp-spn-gbl-core-2e3f, imp-tst-gbl-core-1a2b, imp-stg-gbl-core-3c4d, imp-prd-gbl-core-5e6f): Google holds them for 30 days, their ids never return. The GitHub repositories stay. The network project imp-net-gbl-core-9c0d was kept with its registrations and nothing else: 2-net was destroyed inside it.\n",
 		},
 	}
 	for _, tt := range tests {
@@ -2048,14 +2051,9 @@ func TestOrgDestroy(t *testing.T) {
 				billingAhead = slices.Clone(google.Policies[billingAccount][create.BillingUserRole])
 				destroying = true
 			}
-			if !tt.registered && !tt.bootGone && !tt.netGone {
-				fake.SpendBudgets["012345-6789AB-CDEF01"] = []org.Budget{{Name: "billingAccounts/012345-6789AB-CDEF01/budgets/7", DisplayName: "imp organization", Units: 500, CurrencyCode: "USD", Ancestors: []string{"folders/300"}, Thresholds: org.BudgetThresholds}}
-			}
-			var quota string
-			d.budgets = func(_ context.Context, quotaProject string) (budgets.Client, error) {
-				quota = quotaProject
-
-				return fake, nil
+			oldBudget := org.Budget{Name: "billingAccounts/012345-6789AB-CDEF01/budgets/7", DisplayName: "imp organization", Units: 500, CurrencyCode: "USD", Ancestors: []string{"folders/300"}, Thresholds: org.BudgetThresholds}
+			if tt.oldBudget {
+				fake.SpendBudgets["012345-6789AB-CDEF01"] = []org.Budget{oldBudget}
 			}
 			out, err := execute(d, tt.in, append([]string{"org", "destroy", "--dir", dir}, tt.args...)...)
 			switch {
@@ -2101,11 +2099,15 @@ func TestOrgDestroy(t *testing.T) {
 			if tt.wantJournal != "" && !strings.HasSuffix(string(journal), tt.wantJournal) {
 				t.Errorf("the journal is:\n%s\nwant it to end with %q", journal, tt.wantJournal)
 			}
-			if tt.wantJournal != "" && len(fake.SpendBudgets["012345-6789AB-CDEF01"]) != 0 {
-				t.Errorf("the budget stands after the destroy: %v", fake.SpendBudgets["012345-6789AB-CDEF01"])
+			// A hosting organization's destroy says nothing of a spend budget but the
+			// epilogue's line on the root organization's, and deletes none.
+			for _, absent := range []string{"Deleted the spend budget", "No spend budget", "spend budgets of billing account", `"imp organization"`} {
+				if strings.Contains(out, absent) {
+					t.Errorf("printed:\n%s\nwant it without %q", out, absent)
+				}
 			}
-			if tt.wantJournal != "" && quota != "imr-root-gbl-core-c3d4" {
-				t.Errorf("the Budgets API was billed to %q, want the root project, where the API is on", quota)
+			if tt.oldBudget && (len(fake.SpendBudgets["012345-6789AB-CDEF01"]) != 1 || fake.SpendBudgets["012345-6789AB-CDEF01"][0].DisplayName != oldBudget.DisplayName || !fake.SpendBudgets["012345-6789AB-CDEF01"][0].Same(oldBudget)) {
+				t.Errorf("the billing account holds %v after the destroy, want the earlier release's budget %v standing as it was", fake.SpendBudgets["012345-6789AB-CDEF01"], oldBudget)
 			}
 			if held := google.Policies[billingAccount][create.BillingUserRole]; !slices.Equal(held, tt.wantBillingUsers) {
 				t.Errorf("Billing Account User on the billing account is %v after the destroy, want %v", held, tt.wantBillingUsers)
