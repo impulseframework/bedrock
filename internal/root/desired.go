@@ -55,8 +55,8 @@ const (
 // for the zones, Secret Manager for the keys and the token, IAM and its credentials for
 // the identities and the creation's impersonation, Cloud Resource Manager and Service
 // Usage for the creation of hosting organizations, Cloud Billing and its budgets for
-// their billing links and budgets, Cloud Storage for the state bucket, Cloud Logging
-// for the triggers' logs, Site Verification for the domains' ownership, Essential
+// their billing links and the spend budgets, Cloud Storage for the state bucket, Cloud
+// Logging for the triggers' logs, Site Verification for the domains' ownership, Essential
 // Contacts for the read of the organization's contacts, which is billed to this project.
 var Services = []string{
 	"bigquery.googleapis.com", "bigquerydatatransfer.googleapis.com", "billingbudgets.googleapis.com", "cloudbilling.googleapis.com", "cloudbuild.googleapis.com", "cloudresourcemanager.googleapis.com",
@@ -329,7 +329,7 @@ func (d *Desired) OrganizationGrants() []Grant {
 
 // BillingGrants are the creating identity's roles on the billing account: Billing
 // Account Administrator, with which each hosting organization's projects are linked and
-// its identities granted their billing roles, and its budget made.
+// its identities granted their billing roles, and its folder added to the spend budget.
 func (d *Desired) BillingGrants() []Grant {
 	return []Grant{{Resource: d.p.BillingAccount, Role: roleBillingAdmin, Member: member(d.Creator())}}
 }

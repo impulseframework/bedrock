@@ -1938,8 +1938,8 @@ func (d deps) keyToken(p *org.Placement, file string) github.TokenFunc {
 // revokeHostingBillingUsers takes the Billing Account User the creation granted the
 // organization's boot and org identities (create.BillingUsers) off the billing account, in
 // one change of its policy, as the person running the destroy. The Cloud Billing API wants
-// a quota project for a person's credentials, so the seam is billed to the root project,
-// as the budget's step bills the Budgets API. A member is the organization's as granted,
+// a quota project for a person's credentials, so the seam is billed to the root project.
+// A member is the organization's as granted,
 // or as Google spells it once the identity is deleted,
 // deleted:serviceAccount:<email>?uid=<id>: Google's reference for a binding's members
 // gives that form, and the lab's reading of 2026-11-21 found a destroyed organization's
