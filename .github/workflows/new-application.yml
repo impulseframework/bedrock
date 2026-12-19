@@ -7,11 +7,12 @@
 # This makes two applications with the released impulse, at the version this module's
 # go.mod requires: the application impulse new makes with no option, and one with file
 # storage and two sites, since bedrock reads the flat layout and the sites layout apart. In
-# each it runs bedrock render, bedrock check and bedrock migration check, with bedrock built
-# from the commit, against a made-up placement, and every command must exit 0. So it fails
-# on the pull request that moves this module to an impulse release whose applications
-# bedrock cannot read, before a bedrock release carries the move. Its commands are
-# .github/scripts/new-application.sh, which a person runs the same way (README.md,
+# each it runs bedrock render, bedrock check and bedrock migration check, with bedrock
+# built from the commit, against a made-up placement, and every command must exit 0, and
+# each rendered stack must say that the migrate command reads the core and data levels. So
+# it fails on the pull request that moves this module to an impulse release whose
+# applications bedrock cannot read, before a bedrock release carries the move. Its commands
+# are .github/scripts/new-application.sh, which a person runs the same way (README.md,
 # "Development").
 #
 # What this does not see: an application impulse new makes with other options (another

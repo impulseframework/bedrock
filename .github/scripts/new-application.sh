@@ -3,7 +3,9 @@
 # and bedrock migration check in each with the bedrock on the path: the application impulse
 # new makes with no option, and one with file storage and two sites, since bedrock reads the
 # flat layout and the sites layout apart. Every command must exit 0; the first that does not
-# stops the run with its status, its own output saying why.
+# stops the run with its status, its own output saying why. After each render the rendered
+# locals.tf must say that the migrate command reads the core and data levels
+# (migrate_reads).
 #
 # The new application workflow (.github/workflows/new-application.yml) runs it with bedrock
 # built from the commit and the released impulse at the version this module's go.mod
@@ -22,12 +24,28 @@ work=${1:?usage: new-application.sh <directory>}
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
 
-# reads runs bedrock render, bedrock check and bedrock migration check in the application's
+# migrate_reads is the line of the rendered locals.tf that says which configuration levels
+# bedrock read for the migrate command. impulse new writes a command that opens the data
+# level (Open: config.NewDataConfiguration), so in both applications bedrock reads core and
+# data. A release of impulse that writes another Open can change what bedrock reads, and
+# with it the secrets the pipeline hands the migrate command, while every command here
+# still exits 0: then this line is missing, the run stops, and the words are changed here
+# once the new Open has been read. It shows a reading that changed, not a level an Open
+# builds through a function it calls, which bedrock does not look inside.
+migrate_reads='# cmd/deployment/migrate reads core and data and nothing above them'
+
+# reads runs bedrock render, holds the rendered stack to the levels the migrate command
+# reads, and runs bedrock check and bedrock migration check, in the application's
 # directory.
 reads() {
 	local app=$1
 	echo "== bedrock render in $app"
 	(cd "$app" && bedrock render)
+	echo "== the levels bedrock read for the migrate command of $app"
+	if ! grep -F -- "$migrate_reads" "$app/infrastructure/locals.tf"; then
+		echo "$app/infrastructure/locals.tf does not say: $migrate_reads" >&2
+		exit 1
+	fi
 	echo "== bedrock check in $app"
 	(cd "$app" && bedrock check)
 	echo "== bedrock migration check in $app"

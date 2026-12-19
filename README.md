@@ -3777,8 +3777,10 @@ that bedrock cannot read fails: on every pull request and on a push to master it
 applications with the released `impulse`, at the version this module's `go.mod` requires,
 the application as the command makes it and one with file storage and two sites, and runs
 `bedrock render`, `bedrock check` and `bedrock migration check` in each with bedrock built
-from the commit. So it fails on the pull request that moves this module to an impulse
-release whose applications bedrock cannot read. Its commands are
+from the commit, and holds each rendered stack to saying that the migrate command reads
+the core and data levels, which is what the `Open` that `impulse new` writes opens. So it
+fails on the pull request that moves this module to an impulse release whose applications
+bedrock cannot read, or from whose migrate command it reads other levels. Its commands are
 `.github/scripts/new-application.sh <directory>`, which runs anywhere `impulse`,
 `bedrock`, `go`, `bun` and `git` are on the path and a container can start (the generators
 start the Spanner emulator in one).
