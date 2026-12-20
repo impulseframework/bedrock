@@ -109,6 +109,15 @@ data "github_team" "infrastructure" {
   slug = var.github_infrastructure_team
 }
 
+# The organization's numeric id on GitHub, which 2-env's workload identity
+# provider admits GitHub's tokens by (output github_organization_id).
+# summary_only leaves the organization's repositories and members out of the
+# result, which nothing here reads.
+data "github_organization" "this" {
+  name         = var.github_organization
+  summary_only = true
+}
+
 locals {
   # The environments the operations workflow runs in: every one. A restore
   # reaches every environment but production, a rerun of a release every one.

@@ -2,6 +2,11 @@
 # state bucket (prefix 1-org). Anything that can read the bucket can read these,
 # so keep secrets out.
 
+output "application_repository_ids" {
+  description = "By application code, the numeric id GitHub gave the application's repository, as a string. 2-env binds the application's operations identity to GitHub's tokens of that repository id (operations.tf). A repository deleted and made again under the same name has a new id."
+  value       = { for app, repo in github_repository.app : app => tostring(repo.repo_id) }
+}
+
 output "audit_log_bucket" {
   description = "Name of the central audit log bucket in the log project; null while central_logging is off."
   value       = var.central_logging ? google_storage_bucket.audit_logs[0].name : null
@@ -40,6 +45,11 @@ output "gcp_region" {
 output "gcp_secondary_region" {
   description = "Secondary region for resources that run in two regions."
   value       = var.gcp_secondary_region
+}
+
+output "github_organization_id" {
+  description = "The numeric id GitHub gave the organization var.github_organization, as a string. 2-env's workload identity provider admits GitHub's tokens of that organization id alone (operations.tf)."
+  value       = data.github_organization.this.id
 }
 
 output "layer_service_accounts" {

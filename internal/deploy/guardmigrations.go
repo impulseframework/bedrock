@@ -393,7 +393,7 @@ func (g *migrationGuard) refuse(ctx context.Context, clients *Clients, build *Bu
 	}
 	fix := g.fix()
 	fmt.Fprintln(out, strings.ReplaceAll(fix, "`", ""))
-	pr, err := speaker(ctx, clients, build, env, true)
+	pr, err := speaker(ctx, clients, build, env, true, CommentPermissions)
 	if err != nil {
 		return err
 	}

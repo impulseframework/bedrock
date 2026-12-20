@@ -42,7 +42,7 @@ func Standing(t *testing.T, p *org.Placement, srv *githubtest.Server) *Fake {
 	f.Landed = root.ExportTables(p.BillingAccount)
 	srv.AddRepo(p.GithubOrganization, p.SourceRepo, &githubtest.Repo{})
 	srv.PublicApps["google-cloud-build"] = github.App{ID: 10529, Slug: "google-cloud-build", Name: "Google Cloud Build"}
-	if _, declared := p.AppManifest(org.InfrastructureApp).Permissions[org.PermissionOrgSecrets]; !declared {
+	if _, declared := p.AppManifest(org.InfrastructureApp).Permissions[github.PermissionOrgSecrets]; !declared {
 		srv.OrgSecretsRefused[p.GithubOrganization] = true
 	}
 	for _, m := range p.AppManifests() {

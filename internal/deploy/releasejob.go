@@ -1,16 +1,16 @@
 // releasejob.go is the release trigger's command: release-please, pinned, as the release
 // GitHub App, on every push to the default branch or a patch line (the stack's
 // cloud-build.tf, in the first environment, as the application's release identity). The
-// command mints the app's installation token from its key's alias in Secret Manager
-// and runs release-please twice for the pushed branch: github-release, which
-// makes the tag and the GitHub Release of a release pull request the push merged, then
-// release-pr, which opens or updates the release pull request from the commits since the
-// last release. The token goes to the two processes as their --token argument, which is
-// the one place release-please reads it (its environment is not), and the step prints
-// its own line per command, never the argument list; the tag then fires the version
-// trigger in every environment, as a tag always has. On the default branch the
-// merge-back guard runs first: no regular release is cut while a patch release is not
-// merged back (mergeBackGuard).
+// command mints the app's installation token from its key's alias in Secret Manager, for
+// the repository alone and with ReleasePermissions, and runs release-please twice for the
+// pushed branch: github-release, which makes the tag and the GitHub Release of a release
+// pull request the push merged, then release-pr, which opens or updates the release pull
+// request from the commits since the last release. The token goes to the two processes
+// as their --token argument, which is the one place release-please reads it (its
+// environment is not), and the step prints its own line per command, never the argument
+// list; the tag then fires the version trigger in every environment, as a tag always has.
+// On the default branch the merge-back guard runs first: no regular release is cut while
+// a patch release is not merged back (mergeBackGuard).
 
 package deploy
 
@@ -74,7 +74,7 @@ func RunRelease(ctx context.Context, clients *Clients, req *ReleaseRequest, out 
 	if err != nil {
 		return err
 	}
-	token, err := appToken(ctx, clients, req.AppID, req.KeyVersion, owner, repo, "the release app")
+	token, err := appToken(ctx, clients, req.AppID, req.KeyVersion, owner, repo, "the release app", ReleasePermissions)
 	if err != nil {
 		return err
 	}

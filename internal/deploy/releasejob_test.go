@@ -30,6 +30,9 @@ func patchedRepo() *githubtest.Repo {
 func TestRunRelease(t *testing.T) {
 	t.Parallel()
 
+	// narrowedToken is the token the stand-in mints for the first request with a body.
+	const narrowedToken = "narrowed-token-1"
+
 	request := func() *ReleaseRequest {
 		return &ReleaseRequest{AppID: deployerAppID, KeyVersion: deployerKeyVersion, RepoFullName: "acme/quill", Branch: "master"}
 	}
@@ -42,6 +45,8 @@ func TestRunRelease(t *testing.T) {
 		wantRan []string
 		wantOut []string
 		wantErr string
+		// noToken says the run stops before it asks for the release app's token.
+		noToken bool
 	}{
 		{
 			name:    "a push to the default branch is refused while a patch release is not merged back, before release-please runs",
@@ -70,47 +75,50 @@ func TestRunRelease(t *testing.T) {
 
 				return repo
 			}(),
-			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token", "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token"},
+			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken, "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken},
 			wantOut: []string{"Merge-back guard passed: every patch release master does not carry is merged back (v0.1.1 by #13)."},
 		},
 		{
 			name:    "a push to a patch line runs without the guard: a further patch release is allowed meanwhile",
 			req:     &ReleaseRequest{AppID: deployerAppID, KeyVersion: deployerKeyVersion, RepoFullName: "acme/quill", Branch: "patch/0.1.x"},
 			repo:    patchedRepo(),
-			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=patch/0.1.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token", "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=patch/0.1.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token"},
+			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=patch/0.1.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken, "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=patch/0.1.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken},
 		},
 		{
 			name:    "the token minted, release-please runs github-release then release-pr for the branch",
 			req:     request(),
-			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token", "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token"},
+			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken, "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken},
 			wantOut: []string{"Release app " + deployerAppID + ": a token minted for its installation on acme/quill; release-please " + release.PleaseVersion + " runs for master.", "Merge-back guard passed: master carries every release.", "=== release-please github-release on acme/quill (master) ===", "=== release-please release-pr on acme/quill (master) ==="},
 		},
 		{
 			name:    "a patch line is released on its own branch",
 			req:     &ReleaseRequest{AppID: deployerAppID, KeyVersion: deployerKeyVersion, RepoFullName: "acme/quill", Branch: "patch/1.2.x"},
-			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=patch/1.2.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token", "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=patch/1.2.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token"},
+			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=patch/1.2.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken, "npx --yes release-please@" + release.PleaseVersion + " release-pr --repo-url=acme/quill --target-branch=patch/1.2.x --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken},
 		},
 		{
 			name:    "a failed github-release stops before release-pr",
 			req:     request(),
 			fail:    map[string]error{"npx --yes": errors.New("npx failed: exit status 1")},
-			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=test-token"},
+			wantRan: []string{"npx --yes release-please@" + release.PleaseVersion + " github-release --repo-url=acme/quill --target-branch=master --config-file=release-please-config.json --manifest-file=.release-please-manifest.json --token=" + narrowedToken},
 			wantErr: "release-please github-release",
 		},
 		{
 			name:    "a key version that is not there is refused before anything runs",
 			req:     &ReleaseRequest{AppID: deployerAppID, KeyVersion: "projects/p/secrets/release-key/versions/9", RepoFullName: "acme/quill", Branch: "master"},
 			wantErr: "the release app's key (projects/p/secrets/release-key/versions/9)",
+			noToken: true,
 		},
 		{
 			name:    "the step's variables are required",
 			req:     &ReleaseRequest{AppID: deployerAppID, RepoFullName: "acme/quill", Branch: "master"},
 			wantErr: "RELEASE_KEY_SECRET is not set: the release trigger's step passes the release app, its key, the repository and the pushed branch to the command",
+			noToken: true,
 		},
 		{
 			name:    "a repository that is not owner/name is refused",
 			req:     &ReleaseRequest{AppID: deployerAppID, KeyVersion: deployerKeyVersion, RepoFullName: "quill", Branch: "master"},
 			wantErr: `REPO_FULL_NAME "quill" is not <organization>/<repository>`,
+			noToken: true,
 		},
 	}
 	for _, tt := range tests {
@@ -121,7 +129,7 @@ func TestRunRelease(t *testing.T) {
 			if repo == nil {
 				repo = &githubtest.Repo{}
 			}
-			_, gh := githubStandIn(t, repo)
+			srv, gh := githubStandIn(t, repo)
 			run := &fakeRunner{fail: tt.fail}
 			clients := &Clients{Secrets: deployerSecrets(t).open, GitHub: gh, Exec: run}
 			var out bytes.Buffer
@@ -144,9 +152,14 @@ func TestRunRelease(t *testing.T) {
 				t.Errorf("ran:\n%s\nwant:\n%s", strings.Join(ran, "\n"), strings.Join(tt.wantRan, "\n"))
 			}
 			containsAll(t, out.String(), tt.wantOut...)
+			if tt.noToken {
+				wantTokenRequests(t, srv)
+			} else {
+				wantTokenRequests(t, srv, releaseTokenBody)
+			}
 			// The fake runner echoes each command line; the step's own lines carry no token.
 			for _, line := range strings.Split(out.String(), "\n") {
-				if !strings.HasPrefix(line, "ran ") && strings.Contains(line, "test-token") {
+				if !strings.HasPrefix(line, "ran ") && (strings.Contains(line, "test-token") || strings.Contains(line, narrowedToken)) {
 					t.Errorf("output carries the token:\n%s", out.String())
 				}
 			}

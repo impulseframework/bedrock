@@ -643,11 +643,19 @@ func newImageView(m *derive.Model, siteLevel string) imageView {
 	return iv
 }
 
-// The images the pipeline and the stack's trigger-held jobs run bedrock in.
+// The images the pipeline and the stack's trigger-held jobs run bedrock in, each named by
+// digest, so a step runs the image this bedrock was released with and not whatever its
+// tag names that day. A bedrock release moves them.
 const (
-	gcloudImage   = "gcr.io/cloud-builders/gcloud"
-	openTofuImage = "ghcr.io/opentofu/opentofu:1.12.6"
-	dockerImage   = "gcr.io/cloud-builders/docker"
+	// gcloudImage is Google's cloud-builders gcloud image, at the digest its latest tag had
+	// when it was read.
+	gcloudImage = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
+	// openTofuImage is OpenTofu 1.12.6, the version .opentofu-version names
+	// (internal/org/templates): the digest of the tag 1.12.6. The two move together.
+	openTofuImage = "ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f"
+	// dockerImage is Google's cloud-builders docker image, at the digest its latest tag had
+	// when it was read.
+	dockerImage = "gcr.io/cloud-builders/docker@sha256:437b6f5371dbf48293e0c5188fb2fe2a3ac2413359b643dcff6d24c099dc7dc6"
 	// nodeImage is the image the release trigger runs release-please in (npx, Node 22),
 	// Docker Hub's node:22-alpine pinned by digest; a bedrock release moves it.
 	nodeImage = "docker.io/library/node@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402"

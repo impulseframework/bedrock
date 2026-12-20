@@ -92,6 +92,8 @@ func TestPlacementValidate(t *testing.T) {
 		{name: "a long prefix", mutate: func(p *Placement) { p.Prefix = "impulse" }, wantErr: "prefix"},
 		{name: "no organization domain", mutate: func(p *Placement) { p.OrganizationDomain = " " }, wantErr: "organizationDomain is empty"},
 		{name: "no billing account", mutate: func(p *Placement) { p.BillingAccount = "" }, wantErr: "billingAccount is empty"},
+		{name: "a spend budget of its own", mutate: func(p *Placement) { p.MonthlyBudget = 500 }, wantErr: "monthlyBudget is set, and a hosting organization has no spend budget of its own: its folder is counted by its root organization's budget, whose amount that organization's placement.json names (organizationsMonthlyBudget); take monthlyBudget out"},
+		{name: "the root organization's amount", mutate: func(p *Placement) { p.OrganizationsMonthlyBudget = 1000 }, wantErr: "organizationsMonthlyBudget is set, and a hosting organization names no spend budget: its root organization names the one that counts its folder"},
 		{name: "one region", mutate: func(p *Placement) { p.Regions = p.Regions[:1] }, wantErr: "regions has 1"},
 		{name: "a long region code", mutate: func(p *Placement) { p.Regions[0].Code = "central" }, wantErr: "three-character code"},
 		{name: "a contact domain without @", mutate: func(p *Placement) { p.ContactDomains = []string{"example.com"} }, wantErr: "@<domain>"},
@@ -446,7 +448,7 @@ func TestBotAccount(t *testing.T) {
 // TestGithubAppSteps reads what the READMEs say about the organization's GitHub Apps: all
 // three are the root organization's bootstrap's, their keys live in its root project and
 // are read by alias, nothing is added or pinned here, and nothing on the billing account
-// stays by hand: the spend budget is the creation's.
+// stays by hand: the spend budget is the root organization's.
 func TestGithubAppSteps(t *testing.T) {
 	t.Parallel()
 
@@ -477,26 +479,26 @@ func TestGithubAppSteps(t *testing.T) {
 				"A group is never made\n   in one Workspace for another's people.",
 				"its stack's `<auth>_<registration>_group_prefix`\n   variable, under \"Inputs\" in its infrastructure README",
 				"## Created by the root organization\n",
-				"no spend budget to set (the creation made it from the\nrecord's `monthlyBudget`; `0-bootstrap/README.md`, \"The spend budget\")",
+				"no spend budget to set (the root organization's counts\nthis organization's folder; `0-bootstrap/README.md`, \"The spend budget\")",
 				"`<group prefix><role>@imp.example`",
 				"set \"Who can view members\" so that the group's members can",
 			},
 			absent: []string{"consent screen", "In the Workspace Admin console, for each application", "_oidc_group_prefix"},
 		},
 		{
-			name: "0-bootstrap: the infrastructure app made by the root organization's bootstrap, its key in the root project, the budget the creation's",
+			name: "0-bootstrap: the infrastructure app made by the root organization's bootstrap, its key in the root project, the budget the root organization's",
 			path: "0-bootstrap/README.md",
 			want: []string{
 				"The app is the root organization's: its bootstrap made\nit from bedrock's declaration (the root `README.md`, \"Bootstrapped by one\ncommand\")",
 				"organization records the same App ID (`githubInfrastructureAppId` in\n`placement.json`, filled in by the creation).",
 				"The key itself lives in the root organization `imr`'s root\nproject (`root` in `placement.json`), added, proven and pinned there by its key\noperators",
 				"### The spend budget\n",
-				"The spend budget `imp organization` stands on the billing account\n`012345-6789AB-CDEF01`, on this organization's folder: the amount the record\nnames (`monthlyBudget`, whole units of the account's currency a month)",
+				"This organization has no spend budget of its own. Its folder is counted by the\nroot organization's, `imr organizations` on the billing\naccount `012345-6789AB-CDEF01`: one budget on that organization's own folder\n",
 				"## Created by the root organization\n",
 				"3. **The first apply of `1-org`**, the same way, with the infrastructure\n   GitHub App's token for its GitHub provider",
 				"hold `roles/billing.user` on the billing account `012345-6789AB-CDEF01` since the\ncreation, which granted it as the root organization's creating identity, a\nBilling Account Administrator.",
-				"Nothing on the billing account stays by hand: the spend budget is the\ncreation's (\"The spend budget\" below).",
-				"creation's (\"The spend budget\" below). The role groups follow as the root\n`README.md` says (\"Created by the root organization\" there).",
+				"Nothing on the billing account stays by hand: the spend budget is the root\norganization's (\"The spend budget\" below).",
+				"organization's (\"The spend budget\" below). The role groups follow as the root\n`README.md` says (\"Created by the root organization\" there).",
 				"## The GitHub Apps' keys\n",
 				"`imr-root-gbl-core-c3d4`; `root` in\n`placement.json`), one secret per app for every bedrock organization in the\nGoogle Cloud organization: `imr-root-gbl-github-infrastructure-key`,\n`imr-root-gbl-github-deployer-key` and `imr-root-gbl-github-release-key`.",
 				"`bedrock secret\nadd` and `pin` refuse here and name that organization",
@@ -2621,7 +2623,7 @@ func TestTriggers(t *testing.T) {
 			mutate: func(*Placement) {},
 			want: []string{
 				"resource \"google_cloudbuild_trigger\" \"plan\" {\n  count = local.connected ? 1 : 0\n\n  project  = module.boot_project.project_id\n  location = local.region\n  name     = \"${var.prefix}-boot-${local.region_code}-layers-plan\"\n\n  service_account    = google_service_account.planner.id\n  include_build_logs = \"INCLUDE_BUILD_LOGS_WITH_STATUS\"\n  substitutions      = local.substitutions\n\n  repository_event_config {\n    repository = google_cloudbuildv2_repository.infrastructure[0].id\n\n    # Comment control is left unset, which is \"comments disabled\": the API stores\n    # that value as unset, and a render that named it would show the trigger\n    # changing in place on every plan.\n    pull_request {\n      branch = \"^${var.github_default_branch}$\"\n    }\n  }\n",
-				"    step {\n      id         = \"Plan\"\n      name       = \"ghcr.io/opentofu/opentofu:1.12.6\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"plan\"]\n      env        = local.run_env\n      timeout    = \"3600s\"\n    }\n\n    timeout = \"5100s\"\n\n    options {\n      logging = \"CLOUD_LOGGING_ONLY\"\n    }\n  }\n\n  depends_on = [google_service_account_iam_member.runner_agent_user]\n}\n",
+				"    step {\n      id         = \"Plan\"\n      name       = \"" + openTofuImage + "\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"plan\"]\n      env        = local.run_env\n      timeout    = \"3600s\"\n    }\n\n    timeout = \"5100s\"\n\n    options {\n      logging = \"CLOUD_LOGGING_ONLY\"\n    }\n  }\n\n  depends_on = [google_service_account_iam_member.runner_agent_user]\n}\n",
 			},
 		},
 		{
@@ -2629,7 +2631,7 @@ func TestTriggers(t *testing.T) {
 			mutate: func(*Placement) {},
 			want: []string{
 				"resource \"google_cloudbuild_trigger\" \"apply\" {\n  count = local.connected ? 1 : 0\n\n  project  = module.boot_project.project_id\n  location = local.region\n  name     = \"${var.prefix}-boot-${local.region_code}-layers-apply\"\n\n  service_account    = google_service_account.applier.id\n  include_build_logs = \"INCLUDE_BUILD_LOGS_WITH_STATUS\"\n  substitutions      = local.substitutions\n\n  repository_event_config {\n    repository = google_cloudbuildv2_repository.infrastructure[0].id\n\n    push {\n      branch = \"^${var.github_default_branch}$\"\n    }\n  }\n",
-				"    step {\n      id         = \"Apply\"\n      name       = \"ghcr.io/opentofu/opentofu:1.12.6\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"apply\"]\n      env        = local.run_env\n      timeout    = \"7200s\"\n    }\n\n    timeout = \"8700s\"\n",
+				"    step {\n      id         = \"Apply\"\n      name       = \"" + openTofuImage + "\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"apply\"]\n      env        = local.run_env\n      timeout    = \"7200s\"\n    }\n\n    timeout = \"8700s\"\n",
 				"gcloud builds triggers run imp-boot-uc1-layers-apply --region=us-central1 --project=imp-boot-gbl-core-a1b2 --branch=master --substitutions=_LAYER=2-env,_ENVIRONMENT=tst\n",
 			},
 		},
@@ -2643,8 +2645,8 @@ func TestTriggers(t *testing.T) {
 				"    url = host + \"/impulseframework/bedrock/releases/download/\" + version + \"/bedrock-linux-amd64\"\n",
 				"    if hashlib.sha256(data).hexdigest() != digest:\n",
 				"        if steps.endswith(\"-release\"):\n            sys.exit(placement_path + \" pins bedrock \" + version + \", a commit pin, and this trigger's steps are in the release shape (\" + steps + \"): this step downloads a release, and no step follows to build a commit. A commit pin needs the commit shape, which bedrock upgrade applies to 0-bootstrap when it moves the pin from a release to a commit; when the pin was moved without that apply, apply 0-bootstrap from this branch by hand (in 0-bootstrap: tofu init, then tofu apply, as the break-glass account) before this pull request's plan, or the merge's apply, can run\")\n",
-				"    {\n      id         = \"FetchBedrock\"\n      name       = \"gcr.io/cloud-builders/gcloud\"\n      entrypoint = \"python3\"\n      args       = [\"-c\", local.fetch_bedrock, \"/builder/home\", \"https://github.com\", \"https://github.com/impulseframework/bedrock.git\"]\n      env        = [\"BEDROCK_STEPS=" + StepsVersion + "-release\"]\n      timeout    = \"300s\"\n    },\n",
-				"    {\n      id         = \"Check\"\n      name       = \"ghcr.io/opentofu/opentofu:1.12.6\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"check\"]\n      env        = []\n      timeout    = \"600s\"\n    },\n  ]\n",
+				"    {\n      id         = \"FetchBedrock\"\n      name       = \"" + gcloudImage + "\"\n      entrypoint = \"python3\"\n      args       = [\"-c\", local.fetch_bedrock, \"/builder/home\", \"https://github.com\", \"https://github.com/impulseframework/bedrock.git\"]\n      env        = [\"BEDROCK_STEPS=" + StepsVersion + "-release\"]\n      timeout    = \"300s\"\n    },\n",
+				"    {\n      id         = \"Check\"\n      name       = \"" + openTofuImage + "\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"check\"]\n      env        = []\n      timeout    = \"600s\"\n    },\n  ]\n",
 				"    dynamic \"step\" {\n      for_each = local.steps\n      content {\n        id         = step.value.id\n        name       = step.value.name\n        entrypoint = step.value.entrypoint\n        args       = step.value.args\n        env        = step.value.env\n        timeout    = step.value.timeout\n      }\n    }\n",
 			},
 			absent: []string{"id         = \"BuildBedrock\"", "build_bedrock = <<-EOT", "cgr.dev/chainguard/go", "v0.5.0", "0123456789abcdef", "workloadIdentityPool", "layers.yml", "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "-core-REPLACEME"},
@@ -2659,9 +2661,9 @@ func TestTriggers(t *testing.T) {
 				"    url = host + \"/impulseframework/bedrock/releases/download/\" + version + \"/bedrock-linux-amd64\"\n",
 				"    if hashlib.sha256(data).hexdigest() != digest:\n",
 				"    go install -ldflags=\"-s -w\" github.com/impulseframework/bedrock@\"$$(cat /builder/home/bedrock-commit)\"\n",
-				"    {\n      id         = \"FetchBedrock\"\n      name       = \"gcr.io/cloud-builders/gcloud\"\n      entrypoint = \"python3\"\n      args       = [\"-c\", local.fetch_bedrock, \"/builder/home\", \"https://github.com\", \"https://github.com/impulseframework/bedrock.git\"]\n      env        = [\"BEDROCK_STEPS=" + StepsVersion + "-commit\"]\n      timeout    = \"300s\"\n    },\n",
+				"    {\n      id         = \"FetchBedrock\"\n      name       = \"" + gcloudImage + "\"\n      entrypoint = \"python3\"\n      args       = [\"-c\", local.fetch_bedrock, \"/builder/home\", \"https://github.com\", \"https://github.com/impulseframework/bedrock.git\"]\n      env        = [\"BEDROCK_STEPS=" + StepsVersion + "-commit\"]\n      timeout    = \"300s\"\n    },\n",
 				"    {\n      id         = \"BuildBedrock\"\n      name       = \"cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8\"\n      entrypoint = \"sh\"\n      args       = [\"-c\", local.build_bedrock]\n      env        = [\"GOBIN=/builder/home\", \"CGO_ENABLED=0\", \"GOTOOLCHAIN=local\", \"GOFLAGS=-trimpath\", \"GOPATH=/tmp/go\", \"GOCACHE=/tmp/go-build\", \"GOMODCACHE=/tmp/go-mod\", \"GOPROXY=https://proxy.golang.org\", \"GOSUMDB=sum.golang.org\", \"GONOSUMDB=\", \"GOPRIVATE=\", \"GOINSECURE=\"]\n      timeout    = \"600s\"\n    },\n",
-				"    {\n      id         = \"Check\"\n      name       = \"ghcr.io/opentofu/opentofu:1.12.6\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"check\"]\n      env        = []\n      timeout    = \"600s\"\n    },\n  ]\n",
+				"    {\n      id         = \"Check\"\n      name       = \"" + openTofuImage + "\"\n      entrypoint = local.bedrock\n      args       = [\"org\", \"check\"]\n      env        = []\n      timeout    = \"600s\"\n    },\n  ]\n",
 				"    dynamic \"step\" {\n      for_each = local.steps\n      content {\n        id         = step.value.id\n        name       = step.value.name\n        entrypoint = step.value.entrypoint\n        args       = step.value.args\n        env        = step.value.env\n        timeout    = step.value.timeout\n      }\n    }\n",
 			},
 			absent: []string{"v0.5.0", "0123456789abcdef", "workloadIdentityPool", "layers.yml", "GOOGLE_IMPERSONATE_SERVICE_ACCOUNT", "-core-REPLACEME"},
@@ -2840,6 +2842,68 @@ func TestRunnerIdentities(t *testing.T) {
 			name:   "1-org's outputs no longer name the boot layers' plan identities",
 			path:   "1-org/outputs.tf",
 			absent: []string{"boot_plan_service_accounts"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			content := renderedFile(t, tt.path)
+			for _, w := range tt.want {
+				if !strings.Contains(content, w) {
+					t.Errorf("%s lacks:\n%s", tt.path, w)
+				}
+			}
+			for _, a := range tt.absent {
+				if strings.Contains(content, a) {
+					t.Errorf("%s still carries %q", tt.path, a)
+				}
+			}
+		})
+	}
+}
+
+// TestOperationsFederation reads how an application's operations workflow signs in: 2-env's
+// workload identity provider admits GitHub's tokens of the organization by its numeric id
+// and binds each operations identity to its repository's numeric id, both read from 1-org's
+// state, which reads them off GitHub; no name is matched or bound.
+func TestOperationsFederation(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		path   string
+		want   []string
+		absent []string
+	}{
+		{
+			name: "2-env maps the two ids, admits the organization's id and binds the repository's",
+			path: "2-env/operations.tf",
+			want: []string{
+				"    \"attribute.repository_id\"       = \"assertion.repository_id\"\n",
+				"    \"attribute.repository_owner_id\" = \"assertion.repository_owner_id\"\n",
+				`attribute_condition = "assertion.repository_owner_id == \"${local.org.github_organization_id}\" && `,
+				"  for_each = { for app in local.applications : app => local.org.application_repository_ids[app] if contains(keys(local.org.application_repository_ids), app) }\n",
+				"/attribute.repository_id/${each.value}\"\n",
+			},
+			absent: []string{"assertion.repository_owner == ", "/attribute.repository/"},
+		},
+		{
+			name: "1-org publishes the organization's id and each application repository's",
+			path: "1-org/outputs.tf",
+			want: []string{
+				"output \"application_repository_ids\" {\n",
+				"  value       = { for app, repo in github_repository.app : app => tostring(repo.repo_id) }\n",
+				"output \"github_organization_id\" {\n",
+				"  value       = data.github_organization.this.id\n",
+			},
+		},
+		{
+			name: "1-org reads the organization's id, without its repositories and members",
+			path: "1-org/github.tf",
+			want: []string{
+				"data \"github_organization\" \"this\" {\n  name         = var.github_organization\n  summary_only = true\n}\n",
+			},
 		},
 	}
 	for _, tt := range tests {

@@ -181,9 +181,9 @@ record of this organization; and, from its record of the
 folder (`hostingOrganizations` in its `placement.json`), this organization's
 boot identity's grant on the shared secrets
 ([`0-bootstrap/README.md`](0-bootstrap/README.md), "Created by the root
-organization" and "The GitHub Apps' keys") and this organization's spend
-budget (the same README, "The spend budget"). Everything else under the
-folder is this organization's own.
+organization" and "The GitHub Apps' keys") and this organization's folder
+among the folders its spend budget counts (the same README, "The spend
+budget"). Everything else under the folder is this organization's own.
 
 The GitHub side is the root organization's: the `imp-example`
 organization, its Bot Account `imp-bot`, the release,
@@ -220,8 +220,8 @@ What is done by hand, each where it happens:
    membership, and the role it grants, is lost.
 
 Nothing of a person's is left behind: no creator's grant to trim, no first
-apply on local state, no spend budget to set (the creation made it from the
-record's `monthlyBudget`; `0-bootstrap/README.md`, "The spend budget"). The
+apply on local state, no spend budget to set (the root organization's counts
+this organization's folder; `0-bootstrap/README.md`, "The spend budget"). The
 break-glass account `seed@imp.example` holds
 Folder Admin on the organization's folder, its key for a recovery by hand
 (`0-bootstrap/README.md`, "Recovery, by hand"), and `bedrock org check` lists

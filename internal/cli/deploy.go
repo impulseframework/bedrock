@@ -387,12 +387,13 @@ func newDeployRelease(d deps) *cobra.Command {
 		Long: `release runs in the stack's release trigger, in the first environment, on every push to the default
 branch or a patch line, as the application's release identity, from steps a pull request cannot
 edit. It mints the release GitHub App's installation token from its key's alias in Secret Manager
-(RELEASE_APP_ID and RELEASE_KEY_SECRET, which the trigger passes from 2-env's outputs) and runs
-release-please, pinned, through npx, twice for the pushed branch (REPO_FULL_NAME, BRANCH_NAME):
-github-release, which makes the tag and the GitHub Release of a release pull request the push
-merged, then release-pr, which opens or updates the release pull request from the commits since
-the last release, with the repository's release-please-config.json and .release-please-manifest.json.
-The token is in the two processes' environment and nowhere else; the tag then fires the version
+(RELEASE_APP_ID and RELEASE_KEY_SECRET, which the trigger passes from 2-env's outputs), for the
+repository alone and with the permissions the release takes, and runs release-please, pinned,
+through npx, twice for the pushed branch (REPO_FULL_NAME, BRANCH_NAME): github-release, which
+makes the tag and the GitHub Release of a release pull request the push merged, then release-pr,
+which opens or updates the release pull request from the commits since the last release, with the
+repository's release-please-config.json and .release-please-manifest.json. The token is in the
+two processes' --token argument and nowhere else; the tag then fires the version
 trigger in every environment, as a tag always has. The release app's key never reaches GitHub.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -850,8 +851,9 @@ version, which the stack passes as _DEPLOYER_APP_ID and _DEPLOYER_KEY_SECRET): a
 named <app>-pr<N> carrying the environment's URL, which the pull request's sidebar shows, and a
 comment with the release and the database mode. A teardown marks every deployment of the
 environment inactive instead. The app's installation token is minted when there is something to
-say, from its private key read by its alias in Secret Manager, and is kept nowhere. A tag build, or an
-environment without a deployer app yet, says nothing.`,
+say, for the repository alone and with the permissions the talk-back takes, from its private key
+read by its alias in Secret Manager, and is kept nowhere. A tag build, or an environment without a
+deployer app yet, says nothing.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return deploy.TalkBack(cmd.Context(), d.deploy, deploy.Workspace(workspace), cmd.OutOrStdout())

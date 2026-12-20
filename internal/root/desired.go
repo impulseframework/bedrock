@@ -55,8 +55,8 @@ const (
 // for the zones, Secret Manager for the keys and the token, IAM and its credentials for
 // the identities and the creation's impersonation, Cloud Resource Manager and Service
 // Usage for the creation of hosting organizations, Cloud Billing and its budgets for
-// their billing links and budgets, Cloud Storage for the state bucket, Cloud Logging
-// for the triggers' logs, Site Verification for the domains' ownership, Essential
+// their billing links and the spend budgets, Cloud Storage for the state bucket, Cloud
+// Logging for the triggers' logs, Site Verification for the domains' ownership, Essential
 // Contacts for the read of the organization's contacts, which is billed to this project.
 var Services = []string{
 	"bigquery.googleapis.com", "bigquerydatatransfer.googleapis.com", "billingbudgets.googleapis.com", "cloudbilling.googleapis.com", "cloudbuild.googleapis.com", "cloudresourcemanager.googleapis.com",
@@ -195,9 +195,21 @@ func (d *Desired) OperatorGrants() []Grant {
 }
 
 // TotalBudget is the root organization's spend budget, on every project of the billing
-// account: the amount the placement names (monthlyBudget).
-func (d *Desired) TotalBudget() org.Budget {
-	return org.TotalBudget(d.p.Prefix, d.p.MonthlyBudget)
+// account: the amount the placement names (monthlyBudget), and whether it names one; a
+// placement that leaves monthlyBudget out (0) names none.
+func (d *Desired) TotalBudget() (org.Budget, bool) {
+	if d.p.MonthlyBudget == 0 {
+		return org.Budget{}, false
+	}
+
+	return org.TotalBudget(d.p.Prefix, d.p.MonthlyBudget), true
+}
+
+// OrganizationsBudget is the root organization's one spend budget on the folders given,
+// its own and its hosting organizations': the amount the placement names
+// (organizationsMonthlyBudget).
+func (d *Desired) OrganizationsBudget(folders []string) org.Budget {
+	return org.OrganizationsBudget(d.p.Prefix, d.p.OrganizationsMonthlyBudget, folders)
 }
 
 // FolderRoles are the roles the two runners hold on the organization's folder: the reads
@@ -317,7 +329,7 @@ func (d *Desired) OrganizationGrants() []Grant {
 
 // BillingGrants are the creating identity's roles on the billing account: Billing
 // Account Administrator, with which each hosting organization's projects are linked and
-// its identities granted their billing roles, and its budget made.
+// its identities granted their billing roles, and its folder added to the spend budget.
 func (d *Desired) BillingGrants() []Grant {
 	return []Grant{{Resource: d.p.BillingAccount, Role: roleBillingAdmin, Member: member(d.Creator())}}
 }

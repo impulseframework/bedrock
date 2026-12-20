@@ -51,7 +51,7 @@ func (granted) Close() error {
 func draft() *org.Placement {
 	return &org.Placement{
 		Kind: org.RootKind, Prefix: "imr", OrganizationDomain: "imp.example", OrganizationID: "123456789012", DirectoryCustomerID: "C0a1b2c3d",
-		BillingAccount: "012345-6789AB-CDEF01", MonthlyBudget: 1500, BreakGlassAccount: "bedrock@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
+		BillingAccount: "012345-6789AB-CDEF01", MonthlyBudget: 1500, OrganizationsMonthlyBudget: 1000, BreakGlassAccount: "bedrock@imp.example", GithubOrganization: "imp-example", GithubDefaultBranch: "master",
 		SourceRepo: "imr-root-infrastructure", Regions: []org.Region{{Name: "us-central1", Code: "uc1"}},
 		Domains: map[string]org.Domain{"clientbay.example": {}}, KeyOperators: []string{"group:key-operators@imp.example"},
 		BedrockVersion: "v0.5.0", BedrockSHA256: strings.Repeat("ab", 32), Labels: map[string]string{"bedrock-lab": "true"},
@@ -511,7 +511,7 @@ func TestBootstrapRefusals(t *testing.T) {
 			id := int64(7000 + i)
 			brought[m.Role] = root.BroughtApp{ID: fmt.Sprint(id), Key: registerApp(t, srv, m, id, true)}
 		}
-		delete(srv.Apps["7001"].Record.Permissions, org.PermissionChecks)
+		delete(srv.Apps["7001"].Record.Permissions, github.PermissionChecks)
 		_, err := root.Bootstrap(context.Background(), clients, &root.BootstrapRequest{Placement: p, Dir: t.TempDir(), Token: []byte("test-token"), Brought: brought}, &bytes.Buffer{})
 		if want := "the deployer app, brought as App 7001, is not as bedrock declares it: the deployer app lacks the Checks permission (write)"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("error = %v, want %q", err, want)

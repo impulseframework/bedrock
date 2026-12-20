@@ -86,7 +86,7 @@ steps:
   # What is deployed and where: the trigger's kind, the environment, the /gcbrun comment's
   # options, the image and its tags. Writes environment.sh, build.json and build-args.txt.
   - id: ResolveDeploymentTarget
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, resolve]
     env: ["BUILD_ID=$BUILD_ID", "PROJECT_ID=$PROJECT_ID", "LOCATION=$LOCATION"]
@@ -103,7 +103,7 @@ steps:
   # plan identity, where a patch line's next release will be refused, and which
   # environments will hold the release for their window.
   - id: ValidateRelease
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, validate-release, --router-dir, pkg/router]
     timeout: 300s
@@ -111,7 +111,7 @@ steps:
   # The schema migrations and the seed are each one contiguous sequence, and in a
   # pull-request build unchanged against the default branch; a refusal names the fix.
   - id: GuardMigrations
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, guard-migrations]
     timeout: 300s
@@ -120,7 +120,7 @@ steps:
   # a release tag naming another build is refused. A teardown (/gcbrun down) deploys nothing,
   # so this and every deploying step after it stand down.
   - id: CheckRelease
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, check-release]
     timeout: 300s
@@ -134,7 +134,7 @@ steps:
   # taken out of the image for the migration steps after it, and the hooks
   # program (/hooks) for the hook steps.
   - id: BuildImage
-    name: gcr.io/cloud-builders/docker
+    name: gcr.io/cloud-builders/docker@sha256:437b6f5371dbf48293e0c5188fb2fe2a3ac2413359b643dcff6d24c099dc7dc6
     entrypoint: /builder/home/bedrock
     args: [deploy, build-image, --hooks]
     timeout: 1800s
@@ -147,7 +147,7 @@ steps:
   # for, up to ten minutes; a job that failed stops this build at once with its reason. On
   # /gcbrun down the destroy is waited for the same way. A tag build says so and ends.
   - id: ReadPullRequestStack
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, pr-outputs]
     timeout: 900s
@@ -157,7 +157,7 @@ steps:
   # registrations its stack job read off the standing stack before the destroy (PERSONA),
   # since the trigger's _PERSONA lags a release; nothing to do otherwise.
   - id: PersonaRemove
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, persona, remove]
     timeout: 300s
@@ -174,7 +174,7 @@ steps:
   # this one deployed minutes ago) takes twenty to thirty minutes, so the timeout covers a
   # whole backup; a run that waits for nothing is done in a minute.
   - id: MaintenanceOnRestore
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, maintenance, "on"]
     timeout: 3600s
@@ -191,13 +191,13 @@ steps:
   # almost nothing in it); a plan without a restore takes seconds, so the long timeout costs
   # nothing, and the build's own timeout stays the cap.
   - id: PlanEnvironmentStack
-    name: ghcr.io/opentofu/opentofu:1.12.6
+    name: ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f
     entrypoint: /builder/home/bedrock
     args: [deploy, stack, plan]
     timeout: 7200s
 
   - id: ApplyEnvironmentStack
-    name: ghcr.io/opentofu/opentofu:1.12.6
+    name: ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f
     entrypoint: /builder/home/bedrock
     args: [deploy, stack, apply]
     timeout: 1800s
@@ -207,7 +207,7 @@ steps:
   # loads and the database answers before the window is entered; nothing is applied. Any
   # other run says so and does nothing.
   - id: PreflightMigrations
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, migrate, --preflight, --version-variable, APP_VERSION]
     timeout: 1200s
@@ -219,7 +219,7 @@ steps:
   # stops the run here with nothing changed. A run in maintenance already passes at once.
   # Its timeout is the build's: the wait is bounded by the build's remaining time.
   - id: WaitForWindow
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, window]
     timeout: 86400s
@@ -230,7 +230,7 @@ steps:
   # open. An ordinary release inside a window deploys the rolling way and the step does
   # nothing; a run in maintenance already has nothing more to start.
   - id: MaintenanceOnWindow
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, maintenance, "on", --window]
     timeout: 900s
@@ -243,14 +243,14 @@ steps:
   # migration ran. Any other run (another environment, no migration, a restore, a rollback,
   # which changes nothing of the database) says so and does nothing.
   - id: StartReleaseBackup
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, backup]
     timeout: 600s
 
   # The application's hook before the migrations: the hooks program (cmd/deployment/hooks).
   - id: HookBeforeMigrate
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, hook, before-migrate, --program]
     timeout: 900s
@@ -263,7 +263,7 @@ steps:
   # -retire-secret <VARIABLE>_<version>: it rewrites every stored value that names the
   # version and confirms none is left, or fails the build before any revision deploys.
   - id: RunMigrations
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, migrate, --version-variable, APP_VERSION]
     timeout: 2400s
@@ -271,7 +271,7 @@ steps:
   # A new revision in every region, receiving no traffic yet, tagged "next" (or the pull
   # request's tag) so it can be reached before traffic moves.
   - id: DeployServiceNoTraffic
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, service]
     timeout: 1200s
@@ -279,7 +279,7 @@ steps:
   # Every region to 100 percent on its new revision; a pull request's revision stays under
   # its tag.
   - id: ShiftTraffic
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, shift-traffic]
     timeout: 600s
@@ -293,7 +293,7 @@ steps:
   # A pull-request build leaves the queue as it is: it is the environment's, not the pull
   # request's, and a restore of the environment may be in maintenance meanwhile.
   - id: MaintenanceOff
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, maintenance, "off"]
     timeout: 300s
@@ -301,7 +301,7 @@ steps:
   # The application's hook after traffic moved: the hooks program (cmd/deployment/hooks). A failing
   # hook fails the build before the record is written, so the gate never sees the release.
   - id: HookAfterTraffic
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, hook, after-traffic, --program]
     timeout: 900s
@@ -314,14 +314,14 @@ steps:
   # so the provider offers the cast for this deployment. A failing registration fails the
   # build before the record is written.
   - id: PersonaRegister
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, persona, register]
     timeout: 300s
 
   # The record of what now runs, in the records bucket; the next environment's gate reads it.
   - id: WriteDeploymentRecord
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, record]
     timeout: 300s
@@ -329,7 +329,7 @@ steps:
   # A pull-request build only, as the deployer app: a GitHub deployment carrying the
   # environment's URL and a comment with the release and the database mode.
   - id: TalkBack
-    name: gcr.io/cloud-builders/gcloud
+    name: gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2
     entrypoint: /builder/home/bedrock
     args: [deploy, talk-back]
     timeout: 120s

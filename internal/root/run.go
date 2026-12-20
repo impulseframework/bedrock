@@ -100,24 +100,48 @@ func read(ctx context.Context, rc *RunClients, req *RunRequest, command string, 
 	return t, nil
 }
 
-// AppToken mints an app's installation token on the repository from its key's alias, as
-// the credentials read it (a trigger's runner; a person holding the key's read).
-func AppToken(ctx context.Context, rc *RunClients, gh deploy.GitHubFunc, p *org.Placement, role org.AppRole) (string, error) {
+// InfrastructureToken mints the infrastructure app's installation token from its key's
+// alias, as the credentials read it (a trigger's runner; a person holding the key's
+// read): the whole installation, with all the app holds on every repository of the
+// organization, for its work across them.
+func InfrastructureToken(ctx context.Context, rc *RunClients, gh deploy.GitHubFunc, p *org.Placement) (string, error) {
+	pem, err := appKey(ctx, rc, p, org.InfrastructureApp)
+	if err != nil {
+		return "", err
+	}
+
+	return deploy.AppInstallationToken(ctx, gh, p.AppID(org.InfrastructureApp), pem, p.GithubOrganization, p.SourceRepo, org.InfrastructureApp.Title())
+}
+
+// planCommentToken mints the deployer app's installation token for the plan's comment, from
+// its key's alias: for the source repository alone, with the permissions a plan's comment
+// takes.
+func planCommentToken(ctx context.Context, rc *RunClients, gh deploy.GitHubFunc, p *org.Placement) (string, error) {
+	pem, err := appKey(ctx, rc, p, org.DeployerApp)
+	if err != nil {
+		return "", err
+	}
+
+	return deploy.AppRepositoryToken(ctx, gh, p.AppID(org.DeployerApp), pem, p.GithubOrganization, p.SourceRepo, org.DeployerApp.Title(), deploy.PlanCommentPermissions)
+}
+
+// appKey reads the app's private key from its key's alias, as the credentials read it.
+func appKey(ctx context.Context, rc *RunClients, p *org.Placement, role org.AppRole) ([]byte, error) {
 	version := p.SecretVersionName(role.Key())
 	if p.AppID(role) == "" || version == "" {
-		return "", errors.Newf("placement.json records no %s or no pinned key for it: bedrock org bootstrap records both", role.Title())
+		return nil, errors.Newf("placement.json records no %s or no pinned key for it: bedrock org bootstrap records both", role.Title())
 	}
 	secrets, err := rc.Secrets(ctx)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer secrets.Close()
 	pem, err := secrets.Access(ctx, version)
 	if err != nil {
-		return "", errors.Wrapf(err, "%s's key (%s)", role.Title(), version)
+		return nil, errors.Wrapf(err, "%s's key (%s)", role.Title(), version)
 	}
 
-	return deploy.AppInstallationToken(ctx, gh, p.AppID(role), pem, p.GithubOrganization, p.SourceRepo, role.Title())
+	return pem, nil
 }
 
 // PlanRun is bedrock org plan: it says what the pull request's merge would change in the
@@ -133,14 +157,14 @@ func PlanRun(ctx context.Context, clients *Clients, rc *RunClients, req *RunRequ
 	if err != nil || number <= 0 {
 		return errors.Newf("%s is %q: the plan trigger runs on a pull request, and Cloud Build names it there", prNumberSub, t.subs[prNumberSub])
 	}
-	infra, err := AppToken(ctx, rc, clients.GitHub, t.p, org.InfrastructureApp)
+	infra, err := InfrastructureToken(ctx, rc, clients.GitHub, t.p)
 	if err != nil {
 		return err
 	}
 	report, err := Run(ctx, clients, &Request{Placement: t.p, Dir: req.Dir, Mode: Plan, Commit: t.commit, GitHubToken: infra}, out)
 	if err != nil {
 		return stoppedPlan(err, t.commit, t.p, out, func(body string) error {
-			deployer, terr := AppToken(ctx, rc, clients.GitHub, t.p, org.DeployerApp)
+			deployer, terr := planCommentToken(ctx, rc, clients.GitHub, t.p)
 			if terr != nil {
 				return terr
 			}
@@ -149,7 +173,7 @@ func PlanRun(ctx context.Context, clients *Clients, rc *RunClients, req *RunRequ
 		})
 	}
 	report.Write(out, Plan)
-	deployer, err := AppToken(ctx, rc, clients.GitHub, t.p, org.DeployerApp)
+	deployer, err := planCommentToken(ctx, rc, clients.GitHub, t.p)
 	if err != nil {
 		fmt.Fprintf(out, "The report stays in this log: %v.\n", errors.Cause(err))
 
@@ -317,7 +341,7 @@ func ApplyRun(ctx context.Context, clients *Clients, rc *RunClients, req *RunReq
 	if err != nil {
 		return err
 	}
-	infra, err := AppToken(ctx, rc, clients.GitHub, t.p, org.InfrastructureApp)
+	infra, err := InfrastructureToken(ctx, rc, clients.GitHub, t.p)
 	if err != nil {
 		return err
 	}

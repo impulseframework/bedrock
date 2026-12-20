@@ -48,8 +48,9 @@ type Clients struct {
 // for the repositories, the commit the run builds, and what the root organization's
 // apply runs at the two steps the organization policies are due, which are the applier's
 // to set and not the creating identity's: the one on the organization's folder once the
-// seed stands, before the first applies (Seeded), and the baseline on the four folders
-// once 1-org's first apply has made them, before the push (Organized).
+// seed stands, before the first applies (Seeded), where the apply also adds the folder
+// to the folders its spend budget counts, and the baseline on the four folders once
+// 1-org's first apply has made them, before the push (Organized).
 type Request struct {
 	Root    *org.Placement
 	RootDir string
@@ -63,7 +64,9 @@ type Request struct {
 	// organization's folder: the root organization's apply sets the folder's organization
 	// policy there (the applier holds Organization Policy Administrator; the creating
 	// identity does not), so 1-org's first apply makes no project with a default network.
-	// nil when nothing is to run.
+	// It also adds the folder to the folders the root organization's spend budget counts
+	// there, as the creating identity, so that the organization's spend is counted before
+	// its first project exists. nil when nothing is to run.
 	Seeded func(ctx context.Context, organizationFolder string) error
 	// Organized runs once 1-org's first apply has made the organization's folders and
 	// before the push, with the organization's placement, which records the folders and
@@ -334,36 +337,8 @@ func (f *creation) create(ctx context.Context) (*Result, error) {
 			return nil, errors.Wrapf(err, "after the seed of %s, before its first applies", h.Prefix)
 		}
 	}
-	if err := f.budget(ctx, g, h, seed.OrganizationFolder); err != nil {
-		return nil, err
-	}
 
 	return f.establish(ctx, g, h, seed)
-}
-
-// budget makes the organization's spend budget on the billing account, as the creating
-// identity (a Billing Account Administrator since the bootstrap): the amount its record
-// names (monthlyBudget), counting its folder, with alerts at half, nine tenths and the
-// whole of it to the billing account's administrators and users. One that stands by name
-// is left as it is: the root organization's apply keeps it.
-func (f *creation) budget(ctx context.Context, g Google, h *org.Placement, folder string) error {
-	budgets, err := g.Budgets(ctx, h.BillingAccount)
-	if err != nil {
-		return err
-	}
-	name := org.HostingBudgetName(h.Prefix)
-	if slices.ContainsFunc(budgets, func(b org.Budget) bool { return b.DisplayName == name }) {
-		fmt.Fprintf(f.out, "The spend budget %q stands on %s already; the root organization's apply keeps it.\n", name, h.BillingAccount)
-
-		return nil
-	}
-	b := org.HostingBudget(h.Prefix, h.MonthlyBudget, folder)
-	if err := g.CreateBudget(ctx, h.BillingAccount, &b); err != nil {
-		return err
-	}
-	fmt.Fprintf(f.out, "Made the spend budget %q on %s: %d %s a month on folder %s, with alerts at 50, 90 and 100 percent of it to the billing account's administrators and users.\n", name, h.BillingAccount, b.Units, b.CurrencyCode, folder)
-
-	return nil
 }
 
 // seed makes what the first applies need: the organization's folder at the organization node

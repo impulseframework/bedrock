@@ -33,7 +33,7 @@ steps:
   # The pull requests whose services stand, which of them GitHub says are closed, and each
   # closed one's stack destroyed from its own prefix, as this build's identity (deploy sweep).
   - id: SweepClosedPullRequests
-    name: ghcr.io/opentofu/opentofu:1.12.6
+    name: ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f
     entrypoint: /builder/home/bedrock
     args: [deploy, sweep]
     env: ["BUILD_ID=$BUILD_ID", "PROJECT_ID=$PROJECT_ID", "LOCATION=$LOCATION"]

@@ -1,6 +1,6 @@
 // pulls.go is what the pipeline's steps say and ask about a pull request: its state, a
 // comment on it, the deployments GitHub shows beside it, a directory as a commit holds it,
-// and the installation token a GitHub App talks with.
+// and the installation tokens a GitHub App talks with.
 
 package github
 
@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+
+	"github.com/go-playground/errors/v5"
 )
 
 // PullRequestState is the pull request's state: open or closed (merged is closed).
@@ -187,13 +189,39 @@ func (c *Client) RepositoryInstallation(ctx context.Context, owner, repo string)
 	return out.ID, nil
 }
 
-// InstallationToken mints a token for the installation, good for an hour. The client's
-// token is the app's JWT.
+// InstallationToken mints a token for the installation, good for an hour, with all of the
+// app's permissions on every repository the installation reaches: for work across the
+// organization. The client's token is the app's JWT.
 func (c *Client) InstallationToken(ctx context.Context, installation int64) (string, error) {
 	var out struct {
 		Token string `json:"token"`
 	}
 	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", installation), nil, &out); err != nil {
+		return "", err
+	}
+
+	return out.Token, nil
+}
+
+// RepositoryToken mints a token for the installation that reaches one repository, named
+// without its owner, and carries the permissions given, by GitHub's name of each to its
+// level, and no others; good for an hour. GitHub refuses a repository the installation
+// does not reach and a permission the app does not hold. A request that names no
+// repository, or no permission, is given the whole installation, or all the app holds, so
+// a call without either is refused here and nothing is sent. The client's token is the
+// app's JWT.
+func (c *Client) RepositoryToken(ctx context.Context, installation int64, repo string, permissions map[string]string) (string, error) {
+	if repo == "" || len(permissions) == 0 {
+		return "", errors.New("a token for one repository names the repository and at least one permission")
+	}
+	in := struct {
+		Repositories []string          `json:"repositories"`
+		Permissions  map[string]string `json:"permissions"`
+	}{Repositories: []string{repo}, Permissions: permissions}
+	var out struct {
+		Token string `json:"token"`
+	}
+	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", installation), in, &out); err != nil {
 		return "", err
 	}
 

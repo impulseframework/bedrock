@@ -31,7 +31,7 @@ func GitClone(ctx context.Context, dir, url, branch, commit, token string) error
 	const quiet, origin = "--quiet", "origin"
 	basic := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
 	run := func(args ...string) error {
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...) //nolint:gosec // git, with arguments the bootstrap composes from the placement, in the directory it rendered
+		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 		cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.extraheader", "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic "+basic)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return errors.Newf("git %s: %s", strings.Join(args, " "), strings.TrimSpace(string(out)))

@@ -1,7 +1,10 @@
 // billing.go is what the root organization keeps on the billing account and for its
-// reporting: the spend budgets, its own on the whole account and one per hosting
-// organization on its folder, and the dataset in the root project the billing export
-// lands in, whose tables say whether the export was pointed at it and still lands.
+// reporting: the spend budgets, its own on the whole account, where its placement names
+// one, and its one budget on its own folder and each of its hosting organizations'
+// folders, which the apply keeps at the end of every run and a creation's hook at the
+// moment the new organization's folder stands; and the dataset in the root project the
+// billing export lands in, whose tables say whether the export was pointed at it and
+// still lands.
 
 package root
 
@@ -47,24 +50,14 @@ var exportNames = []string{"standard usage cost export", "detailed usage cost ex
 const usageTables = 2
 
 // budgetsSection makes the spend budgets the billing account lacks and brings one that
-// differs back: the root organization's own on every project of the account, and one
-// per hosting organization created, on its folder, with the amount its record names.
-// A budget is told by its display name; its amount, its folders and its thresholds are
-// compared. A run refused the read of the account's budgets (a plan trigger's, whose
-// runner holds nothing on the billing account) notes it and goes on.
+// differs to what the placement names: the root organization's own on the whole account,
+// where its placement names one, and its one budget on its own folder and each of its
+// hosting organizations' folders (keepOrganizationsBudget), which a creation's hook keeps
+// too, at the moment the new organization's folder stands. A budget is told by its display
+// name; its amount, its folders and its thresholds are compared. A run refused the read
+// of the account's budgets (a plan trigger's, whose runner holds nothing on the billing
+// account) notes it and goes on.
 func (e *engine) budgetsSection(ctx context.Context) error {
-	want := []org.Budget{e.d.TotalBudget()}
-	for _, record := range e.p.HostingOrganizations {
-		h, ok, err := e.hostingRecord(record)
-		if err != nil {
-			return err
-		}
-		folder := e.organizationFolder(record)
-		if !ok || folder == "" {
-			continue
-		}
-		want = append(want, org.HostingBudget(h.Prefix, h.MonthlyBudget, folder))
-	}
 	got, err := e.budgets.Budgets(ctx, e.p.BillingAccount)
 	if err != nil {
 		if e.req.Bootstrap || status.Code(errors.Cause(err)) != codes.PermissionDenied {
@@ -74,27 +67,91 @@ func (e *engine) budgetsSection(ctx context.Context) error {
 
 		return nil
 	}
-	for _, w := range want {
-		i := slices.IndexFunc(got, func(b org.Budget) bool { return b.DisplayName == w.DisplayName })
-		switch {
-		case i < 0:
-			if err := e.change(ctx, sectionBudgets, fmt.Sprintf("makes the spend budget %q on billing account %s: %d a month in the account's currency %s, with alerts at 50, 90 and 100 percent of it to the account's administrators and users", w.DisplayName, e.p.BillingAccount, w.Units, counting(w)), func(ctx context.Context) error {
-				b := w
+	if total, ok := e.d.TotalBudget(); ok {
+		if err := e.keepBudget(ctx, got, total); err != nil {
+			return err
+		}
+	}
 
-				return e.budgets.CreateBudget(ctx, e.p.BillingAccount, &b)
-			}); err != nil {
-				return err
-			}
-		case !got[i].Same(w):
-			w.Name = got[i].Name
-			if err := e.change(ctx, sectionBudgets, fmt.Sprintf("brings the spend budget %q on billing account %s back to %d a month %s, with alerts at 50, 90 and 100 percent", w.DisplayName, e.p.BillingAccount, w.Units, counting(w)), func(ctx context.Context) error {
-				b := w
+	return e.keepOrganizationsBudget(ctx, got)
+}
 
-				return e.budgets.UpdateBudget(ctx, &b)
-			}); err != nil {
-				return err
+// organizationsFolders are the folders of the organizations' budget this run knows: the
+// root organization's own when found, then, in the placement's order, each hosting
+// organization's that has one (organizationFolder). all says whether the run knows every
+// folder: false when the root organization's own was not found or an entry has none (a
+// hand-off whose pull request waits, or, inside a creation's hook, an entry not reached
+// yet).
+func (e *engine) organizationsFolders(ctx context.Context) (folders []string, all bool, err error) {
+	own, err := e.folder(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	all = own != ""
+	if own != "" {
+		folders = append(folders, own)
+	}
+	for _, record := range e.p.HostingOrganizations {
+		folder := e.organizationFolder(record)
+		if folder == "" {
+			all = false
+
+			continue
+		}
+		folders = append(folders, folder)
+	}
+
+	return folders, all, nil
+}
+
+// keepOrganizationsBudget makes the root organization's budget on its own folder and its
+// hosting organizations' folders, or brings it to them, from the account's budgets as
+// read. A run that knows no folder makes and compares nothing, since a budget on no
+// folder would count the whole account under this name. A run that does not know every
+// folder leaves each folder the standing budget counts beyond the known ones in place,
+// and still holds the amount, the thresholds and the known folders.
+func (e *engine) keepOrganizationsBudget(ctx context.Context, got []org.Budget) error {
+	folders, all, err := e.organizationsFolders(ctx)
+	if err != nil {
+		return err
+	}
+	name := org.OrganizationsBudgetName(e.p.Prefix)
+	if len(folders) == 0 {
+		e.note(fmt.Sprintf("the spend budget %q on billing account %s was not compared: this run knows no folder of the organization's, and a budget on no folder would count the whole account", name, e.p.BillingAccount))
+
+		return nil
+	}
+	want := e.d.OrganizationsBudget(folders)
+	if i := slices.IndexFunc(got, func(b org.Budget) bool { return b.DisplayName == name }); !all && i >= 0 {
+		for _, ancestor := range got[i].Ancestors {
+			if !slices.Contains(want.Ancestors, ancestor) {
+				want.Ancestors = append(want.Ancestors, ancestor)
 			}
 		}
+	}
+
+	return e.keepBudget(ctx, got, want)
+}
+
+// keepBudget makes the budget when the account's budgets as read lack one of its name,
+// and brings the one that stands to it when it differs.
+func (e *engine) keepBudget(ctx context.Context, got []org.Budget, w org.Budget) error {
+	i := slices.IndexFunc(got, func(b org.Budget) bool { return b.DisplayName == w.DisplayName })
+	switch {
+	case i < 0:
+		return e.change(ctx, sectionBudgets, fmt.Sprintf("makes the spend budget %q on billing account %s: %d a month in the account's currency %s, with alerts at 50, 90 and 100 percent of it to the account's administrators and users", w.DisplayName, e.p.BillingAccount, w.Units, counting(w)), func(ctx context.Context) error {
+			b := w
+
+			return e.budgets.CreateBudget(ctx, e.p.BillingAccount, &b)
+		})
+	case !got[i].Same(w):
+		w.Name = got[i].Name
+
+		return e.change(ctx, sectionBudgets, fmt.Sprintf("brings the spend budget %q on billing account %s to %d a month %s, with alerts at 50, 90 and 100 percent", w.DisplayName, e.p.BillingAccount, w.Units, counting(w)), func(ctx context.Context) error {
+			b := w
+
+			return e.budgets.UpdateBudget(ctx, &b)
+		})
 	}
 
 	return nil
@@ -110,7 +167,11 @@ func counting(b org.Budget) string {
 		folders = append(folders, strings.TrimPrefix(a, "folders/"))
 	}
 
-	return "on folder " + strings.Join(folders, ", ")
+	if len(folders) == 1 {
+		return "on folder " + folders[0]
+	}
+
+	return "on folders " + strings.Join(folders, ", ")
 }
 
 // billingExport makes the dataset the billing export lands in when the root project

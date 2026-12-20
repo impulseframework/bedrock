@@ -320,8 +320,8 @@ func TestEngineFindings(t *testing.T) {
 	project := w.p.Projects[org.RootProjectKey]
 	delete(w.p.Domains, "zones.imp.example")
 	deployer := w.srv.Apps[w.p.GithubDeployerAppID]
-	delete(deployer.Record.Permissions, org.PermissionDeployments)
-	deployer.Record.Permissions[org.PermissionContents] = org.LevelWrite
+	delete(deployer.Record.Permissions, github.PermissionDeployments)
+	deployer.Record.Permissions[github.PermissionContents] = github.LevelWrite
 	w.p.GithubReleaseKeyVersion = ""
 
 	report, _ := w.run(t, root.Check, false)
@@ -1021,25 +1021,38 @@ func TestDestroyDropsPlanCheck(t *testing.T) {
 	}
 }
 
+// budgetNamed is the budget of the display name on the world's billing account, nil
+// when none stands.
+func budgetNamed(w *world, name string) *org.Budget {
+	for i, b := range w.fake.SpendBudgets[w.p.BillingAccount] {
+		if b.DisplayName == name {
+			return &w.fake.SpendBudgets[w.p.BillingAccount][i]
+		}
+	}
+
+	return nil
+}
+
 // TestEngineBudgets: the root organization's spend budget on the whole billing account
-// and a created hosting organization's on its folder are made when missing, brought back
-// when changed by hand, kept as the creating identity by an apply, and noted as not
-// compared by a run refused the read.
+// and its budget on its own folder and its hosting organizations' folders are made when
+// missing, brought back when changed by hand, kept as the creating identity by an apply,
+// and noted as not compared by a run refused the read.
 func TestEngineBudgets(t *testing.T) {
 	t.Parallel()
 
-	const account = "012345-6789AB-CDEF01"
 	w := newWorld(t)
 	report, _ := w.run(t, root.Check, false)
 	containsAll(t, whats(report),
 		`budgets: makes the spend budget "imr billing account" on billing account 012345-6789AB-CDEF01: 1500 a month in the account's currency on every project of the account, with alerts at 50, 90 and 100 percent of it to the account's administrators and users`,
-		`budgets: makes the spend budget "imp organization" on billing account 012345-6789AB-CDEF01: 500 a month in the account's currency on folder 123456789012345, with alerts at 50, 90 and 100 percent of it to the account's administrators and users`,
+		`budgets: makes the spend budget "imr organizations" on billing account 012345-6789AB-CDEF01: 1000 a month in the account's currency on folders 100, 123456789012345, with alerts at 50, 90 and 100 percent of it to the account's administrators and users`,
 	)
 	w.run(t, root.Apply, true)
-	made := w.fake.SpendBudgets[account]
-	if len(made) != 2 || made[0].Name == "" || made[0].Units != 1500 || len(made[0].Ancestors) != 0 || !slices.Equal(made[0].Thresholds, []float64{0.5, 0.9, 1}) ||
-		made[1].Units != 500 || !slices.Equal(made[1].Ancestors, []string{"folders/123456789012345"}) {
-		t.Fatalf("budgets made = %+v", made)
+	total, organizations := budgetNamed(w, "imr billing account"), budgetNamed(w, "imr organizations")
+	if total == nil || total.Name == "" || total.Units != 1500 || len(total.Ancestors) != 0 || !slices.Equal(total.Thresholds, []float64{0.5, 0.9, 1}) {
+		t.Fatalf("the whole-account budget made = %+v", total)
+	}
+	if organizations == nil || organizations.Units != 1000 || !slices.Equal(organizations.Ancestors, []string{"folders/100", "folders/123456789012345"}) || !slices.Equal(organizations.Thresholds, []float64{0.5, 0.9, 1}) {
+		t.Fatalf("the organizations' budget made = %+v", organizations)
 	}
 	if len(w.fake.BudgetIdentities) != 0 {
 		t.Errorf("the bootstrap opened the Budgets API as %v, want as itself", w.fake.BudgetIdentities)
@@ -1048,14 +1061,14 @@ func TestEngineBudgets(t *testing.T) {
 		t.Errorf("the check after the apply is not clean:\n%s\nchanges: %v", out, whats(clean))
 	}
 
-	// A hand change: the hosting organization's amount lowered in the console.
-	w.fake.SpendBudgets[account][1].Units = 100
+	// A hand change: the organizations' amount lowered in the console.
+	budgetNamed(w, "imr organizations").Units = 100
 	drift, _ := w.run(t, root.Check, false)
-	if want := `budgets: brings the spend budget "imp organization" on billing account 012345-6789AB-CDEF01 back to 500 a month on folder 123456789012345, with alerts at 50, 90 and 100 percent`; !slices.Contains(whats(drift), want) || len(drift.Changes) != 1 {
+	if want := `budgets: brings the spend budget "imr organizations" on billing account 012345-6789AB-CDEF01 to 1000 a month on folders 100, 123456789012345, with alerts at 50, 90 and 100 percent`; !slices.Contains(whats(drift), want) || len(drift.Changes) != 1 {
 		t.Errorf("drift changes = %v, want %q alone", whats(drift), want)
 	}
 	w.run(t, root.Apply, false)
-	if got := w.fake.SpendBudgets[account][1]; got.Units != 500 || got.CurrencyCode != "USD" {
+	if got := budgetNamed(w, "imr organizations"); got == nil || got.Units != 1000 || got.CurrencyCode != "USD" {
 		t.Errorf("after the apply, the budget = %+v", got)
 	}
 	if want := "imr-create-gbl-tofu@imr-root-gbl-core-c3d4.iam.gserviceaccount.com"; !slices.Equal(w.fake.BudgetIdentities, []string{want}) {
@@ -1069,6 +1082,155 @@ func TestEngineBudgets(t *testing.T) {
 	if slices.ContainsFunc(whats(plan), func(s string) bool { return strings.HasPrefix(s, "budgets: ") }) {
 		t.Errorf("a refused read changed budgets: %v", whats(plan))
 	}
+}
+
+// TestEngineNoTotalBudget: a root organization whose placement names no monthlyBudget
+// keeps no spend budget on the whole billing account, and still makes and keeps its
+// budget on its own folder and its hosting organizations' folders.
+func TestEngineNoTotalBudget(t *testing.T) {
+	t.Parallel()
+
+	const account = "012345-6789AB-CDEF01"
+	w := newWorld(t)
+	w.p.MonthlyBudget = 0
+	report, _ := w.run(t, root.Check, false)
+	if total := `budgets: makes the spend budget "imr billing account"`; slices.ContainsFunc(whats(report), func(s string) bool { return strings.HasPrefix(s, total) }) {
+		t.Errorf("changes = %v, want none that begins %q", whats(report), total)
+	}
+	containsAll(t, whats(report), `budgets: makes the spend budget "imr organizations" on billing account 012345-6789AB-CDEF01: 1000 a month in the account's currency on folders 100, 123456789012345, with alerts at 50, 90 and 100 percent of it to the account's administrators and users`)
+	w.run(t, root.Apply, true)
+	if made := w.fake.SpendBudgets[account]; len(made) != 1 || made[0].DisplayName != "imr organizations" {
+		t.Fatalf("budgets made = %+v, want the organizations' alone", made)
+	}
+	if clean, out := w.run(t, root.Check, false); !clean.Clean() {
+		t.Errorf("the check after the apply is not clean:\n%s\nchanges: %v", out, whats(clean))
+	}
+}
+
+// TestEngineOrganizationsBudgetFolders: the organizations' budget counts the folders the
+// run knows, the root organization's own and each hosting organization's. A run that
+// knows every folder holds the budget to them exactly; one that does not (an entry
+// without a folder) leaves a folder the budget counts beyond them in place; one that
+// knows no folder makes and compares nothing, and notes it.
+func TestEngineOrganizationsBudgetFolders(t *testing.T) {
+	t.Parallel()
+
+	const (
+		name = "imr organizations"
+		rgb  = "folders/900000000007"
+	)
+	standing := func(t *testing.T) *world {
+		t.Helper()
+
+		w := newWorld(t)
+		w.run(t, root.Apply, true)
+		if b := budgetNamed(w, name); b == nil {
+			t.Fatalf("the bootstrap's apply made no budget %q", name)
+		}
+
+		return w
+	}
+	budgetChanges := func(r *root.Report) []string {
+		var out []string
+		for _, c := range whats(r) {
+			if strings.HasPrefix(c, "budgets: ") {
+				out = append(out, c)
+			}
+		}
+
+		return out
+	}
+	toFolders := func(folders string) string {
+		return `budgets: brings the spend budget "imr organizations" on billing account 012345-6789AB-CDEF01 to 1000 a month on ` + folders + `, with alerts at 50, 90 and 100 percent`
+	}
+
+	t.Run("a folder taken out by hand is put back", func(t *testing.T) {
+		t.Parallel()
+
+		w := standing(t)
+		budgetNamed(w, name).Ancestors = []string{"folders/100"}
+		check, _ := w.run(t, root.Check, false)
+		if got, want := budgetChanges(check), []string{toFolders("folders 100, 123456789012345")}; !slices.Equal(got, want) {
+			t.Errorf("budget changes = %v, want %v", got, want)
+		}
+		w.run(t, root.Apply, false)
+		if got := budgetNamed(w, name).Ancestors; !slices.Equal(got, []string{"folders/100", "folders/123456789012345"}) {
+			t.Errorf("after the apply, the budget counts %v", got)
+		}
+	})
+
+	t.Run("an entry taken out of hostingOrganizations leaves the budget", func(t *testing.T) {
+		t.Parallel()
+
+		w := standing(t)
+		w.p.HostingOrganizations = nil
+		check, _ := w.run(t, root.Check, false)
+		if got, want := budgetChanges(check), []string{toFolders("folder 100")}; !slices.Equal(got, want) {
+			t.Errorf("budget changes = %v, want %v", got, want)
+		}
+		w.run(t, root.Apply, false)
+		if got := budgetNamed(w, name).Ancestors; !slices.Equal(got, []string{"folders/100"}) {
+			t.Errorf("after the apply, the budget counts %v, want folder 100 alone", got)
+		}
+	})
+
+	t.Run("an entry without a folder leaves a folder the budget counts in place", func(t *testing.T) {
+		t.Parallel()
+
+		w := standing(t)
+		w.p.HostingOrganizations = append(w.p.HostingOrganizations, org.HostingOrganization{Prefix: "rgb", BootProject: "rgb-boot-gbl-core-e5f6"})
+		b := budgetNamed(w, name)
+		b.Ancestors = append(b.Ancestors, rgb)
+		if check, out := w.run(t, root.Check, false); len(budgetChanges(check)) != 0 {
+			t.Errorf("the check changes budgets:\n%s\nchanges: %v", out, budgetChanges(check))
+		}
+		if apply, out := w.run(t, root.Apply, true); len(budgetChanges(apply)) != 0 {
+			t.Errorf("the bootstrap's apply changes budgets:\n%s\nchanges: %v", out, budgetChanges(apply))
+		}
+		budgetNamed(w, name).Units = 100
+		check, _ := w.run(t, root.Check, false)
+		if got, want := budgetChanges(check), []string{toFolders("folders 100, 123456789012345, 900000000007")}; !slices.Equal(got, want) {
+			t.Errorf("budget changes = %v, want %v", got, want)
+		}
+		w.run(t, root.Apply, true)
+		if got := budgetNamed(w, name); got.Units != 1000 || !slices.Equal(got.Ancestors, []string{"folders/100", "folders/123456789012345", rgb}) {
+			t.Errorf("after the apply, the budget = %+v, want 1000 on the three folders", got)
+		}
+	})
+
+	t.Run("a folder no entry names leaves the budget when every folder is known", func(t *testing.T) {
+		t.Parallel()
+
+		w := standing(t)
+		b := budgetNamed(w, name)
+		b.Ancestors = append(b.Ancestors, rgb)
+		check, _ := w.run(t, root.Check, false)
+		if got, want := budgetChanges(check), []string{toFolders("folders 100, 123456789012345")}; !slices.Equal(got, want) {
+			t.Errorf("budget changes = %v, want %v", got, want)
+		}
+		w.run(t, root.Apply, false)
+		if got := budgetNamed(w, name).Ancestors; !slices.Equal(got, []string{"folders/100", "folders/123456789012345"}) {
+			t.Errorf("after the apply, the budget counts %v", got)
+		}
+	})
+
+	t.Run("a run that knows no folder makes no budget", func(t *testing.T) {
+		t.Parallel()
+
+		w := standing(t)
+		w.fake.SpendBudgets[w.p.BillingAccount] = slices.DeleteFunc(w.fake.SpendBudgets[w.p.BillingAccount], func(b org.Budget) bool { return b.DisplayName == name })
+		w.p.HostingOrganizations = nil
+		delete(w.fake.Folders, "organizations/"+w.p.OrganizationID+"|"+w.p.Prefix)
+		check, _ := w.run(t, root.Check, false)
+		if slices.ContainsFunc(whats(check), func(s string) bool { return strings.Contains(s, `"imr organizations"`) }) {
+			t.Errorf("changes = %v, want none of %q", whats(check), name)
+		}
+		containsAll(t, check.Notes, `the spend budget "imr organizations" on billing account 012345-6789AB-CDEF01 was not compared: this run knows no folder of the organization's, and a budget on no folder would count the whole account`)
+		w.run(t, root.Apply, true)
+		if b := budgetNamed(w, name); b != nil {
+			t.Errorf("the apply made the budget %+v, want none", b)
+		}
+	})
 }
 
 // TestEngineBillingExport: the dataset the billing export lands in is made when missing
@@ -1144,6 +1306,12 @@ func TestDestroyDeletesZonesAheadOfTheProject(t *testing.T) {
 	if len(w.fake.ZoneMap[project]) == 0 {
 		t.Fatalf("the apply made no zone in %s", project)
 	}
+	budgets := []string{"imr organizations", "imr billing account"}
+	for _, name := range budgets {
+		if budgetNamed(w, name) == nil {
+			t.Fatalf("the budget %q does not stand before the destroy", name)
+		}
+	}
 	ctx := context.Background()
 	token := func(context.Context) (string, error) { return "test-token", nil }
 	w.p.HostingOrganizations = nil
@@ -1154,21 +1322,22 @@ func TestDestroyDeletesZonesAheadOfTheProject(t *testing.T) {
 	if !strings.Contains(buf.String(), "Deleted the zone ") || !strings.Contains(buf.String(), "ahead of the project") {
 		t.Errorf("Destroy() printed:\n%s\nwant each zone deleted ahead of the project", buf.String())
 	}
-	budgetLine := `Deleted the spend budget "imr billing account" off billing account ` + w.p.BillingAccount + "."
-	if !strings.Contains(buf.String(), budgetLine) {
-		t.Errorf("Destroy() printed:\n%s\nwant %q", buf.String(), budgetLine)
-	}
-	for _, b := range w.fake.SpendBudgets[w.p.BillingAccount] {
-		if b.DisplayName == "imr billing account" {
-			t.Errorf("the budget %q stands after the destroy", b.DisplayName)
+	for _, name := range budgets {
+		if budgetLine := `Deleted the spend budget "` + name + `" off billing account ` + w.p.BillingAccount + "."; !strings.Contains(buf.String(), budgetLine) {
+			t.Errorf("Destroy() printed:\n%s\nwant %q", buf.String(), budgetLine)
+		}
+		if budgetNamed(w, name) != nil {
+			t.Errorf("the budget %q stands after the destroy", name)
 		}
 	}
 	var again bytes.Buffer
 	if err := root.Destroy(ctx, w.clients, &root.DestroyRequest{Placement: w.p, GithubToken: token}, &again); err != nil {
 		t.Fatalf("Destroy() again = %v\n%s", err, again.String())
 	}
-	if !strings.Contains(again.String(), `No spend budget "imr billing account" stands on billing account `+w.p.BillingAccount+": nothing to delete.") {
-		t.Errorf("Destroy() again printed:\n%s\nwant the budget said gone", again.String())
+	for _, name := range budgets {
+		if gone := `No spend budget "` + name + `" stands on billing account ` + w.p.BillingAccount + ": nothing to delete."; !strings.Contains(again.String(), gone) {
+			t.Errorf("Destroy() again printed:\n%s\nwant %q", again.String(), gone)
+		}
 	}
 	if n := len(w.fake.ZoneMap[project]); n != 0 {
 		t.Errorf("%d zone(s) left in %s after the destroy", n, project)

@@ -25,7 +25,7 @@ func TalkBack(ctx context.Context, clients *Clients, w Workspace, out io.Writer)
 	if err != nil {
 		return err
 	}
-	pr, err := speaker(ctx, clients, build, env, false)
+	pr, err := speaker(ctx, clients, build, env, false, TalkBackPermissions)
 	if err != nil {
 		return err
 	}

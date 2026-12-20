@@ -38,7 +38,7 @@ type bootstrapFlags struct {
 	domains, keyOperators                                                                                  []string
 	labels                                                                                                 map[string]string
 	approvingReviews                                                                                       int
-	monthlyBudget                                                                                          int64
+	monthlyBudget, organizationsMonthlyBudget                                                              int64
 	brought                                                                                                map[org.AppRole]*broughtFlags
 	noBrowser                                                                                              bool
 	// noCloud makes a root organization without a cloud; libraries and publicLibraries
@@ -100,14 +100,15 @@ true by API on every merge.
 
 The discovery decides what the credentials show: whose they are (the break-glass account),
 the one organization and the one open billing account they see, or --organization (its
-numeric id or its domain) and --billing-account among several; --prefix and
---github-organization are asked for at the terminal when not given. The directory is where
-the repository is rendered: a new or empty one, or the one of a run that stopped, whose
-placement.json then names everything and no naming flag is taken. A run in a directory
-whose placement.json names a break-glass account (breakGlassAccount) first reads whose the
-credentials are, and stops with nothing made or granted when they are another account's,
-naming both. The bedrock running pins itself in the placement (a release, or a commit
-installed with go install), since the triggers' runs fetch it.
+numeric id or its domain) and --billing-account among several; --prefix,
+--github-organization and --organizations-monthly-budget are asked for at the terminal when
+not given. The directory is where the repository is rendered: a new or empty one, or the one
+of a run that stopped, whose placement.json then names everything and no naming flag is
+taken. A run in a directory whose placement.json names a break-glass account
+(breakGlassAccount) first reads whose the credentials are, and stops with nothing made or
+granted when they are another account's, naming both. The bedrock running pins itself in
+the placement (a release, or a commit installed with go install), since the triggers' runs
+fetch it.
 
 With --no-cloud it makes a root organization without a cloud: one that holds libraries alone,
 repositories that deploy nowhere, kept on GitHub by a workflow in its repository, with nothing
@@ -145,7 +146,8 @@ func newOrgBootstrap(d deps) *cobra.Command {
 	cmd.Flags().StringVar(&f.organization, "organization", "", "the Google Cloud organization, by numeric id or domain, when the credentials see several")
 	cmd.Flags().StringVar(&f.billingAccount, "billing-account", "", "the billing account (XXXXXX-XXXXXX-XXXXXX) when the credentials see several")
 	cmd.Flags().StringVar(&f.githubOrganization, "github-organization", "", "the GitHub organization's login; asked for at the terminal when left out")
-	cmd.Flags().Int64Var(&f.monthlyBudget, "monthly-budget", 0, "the spend budget on the whole billing account, in whole units of its currency a month, with alerts at 50, 90 and 100 percent to its administrators and users; asked for at the terminal when left out")
+	cmd.Flags().Int64Var(&f.organizationsMonthlyBudget, "organizations-monthly-budget", 0, "the spend budget on the organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month, with alerts at 50, 90 and 100 percent to the account's administrators and users; asked for at the terminal when left out")
+	cmd.Flags().Int64Var(&f.monthlyBudget, "monthly-budget", 0, "the spend budget on the whole billing account, in whole units of its currency a month, with alerts at 50, 90 and 100 percent to its administrators and users; left out, the root organization keeps none (name it in one root organization per billing account)")
 	cmd.Flags().StringVar(&f.defaultBranch, "default-branch", "master", "the default branch of the repository, and of every repository under the organization")
 	cmd.Flags().StringVar(&f.region, "region", defaultRegion, "the region the root project's connection, triggers and state bucket are in")
 	cmd.Flags().StringVar(&f.regionCode, "region-code", "", "the three-character code bedrock's names carry for the region (us-central1: uc1), when it is not the initials and the number")
@@ -238,7 +240,7 @@ func noCloudMismatch(p *org.Placement, dir string, noCloud bool) error {
 func noCloudFlags(f *bootstrapFlags) []string {
 	var named []string
 	for flag, set := range map[string]bool{
-		"organization": f.organization != "", "billing-account": f.billingAccount != "", "monthly-budget": f.monthlyBudget != 0, "region-code": f.regionCode != "",
+		"organization": f.organization != "", "billing-account": f.billingAccount != "", "monthly-budget": f.monthlyBudget != 0, "organizations-monthly-budget": f.organizationsMonthlyBudget != 0, "region-code": f.regionCode != "",
 		"region": f.region != defaultRegion, domainFlag: len(f.domains) > 0, "key-operator": len(f.keyOperators) > 0, "label": len(f.labels) > 0,
 	} {
 		if set {
@@ -275,17 +277,13 @@ func (d deps) noCloudDraft(ctx context.Context, cmd *cobra.Command, dir string, 
 	}
 	p := &org.Placement{
 		Kind: org.RootKind, Prefix: prefix, GithubOrganization: githubOrganization, GithubDefaultBranch: f.defaultBranch, GithubAppPrefix: f.appPrefix,
-		SourceRepo: prefix + "-root-infrastructure",
+		SourceRepo: prefix + "-root-infrastructure", ApprovingReviews: approvingReviews(f),
 	}
 	for _, name := range f.libraries {
 		p.Libraries = append(p.Libraries, org.Library{Repository: name})
 	}
 	for _, name := range f.publicLibraries {
 		p.Libraries = append(p.Libraries, org.Library{Repository: name, Public: true})
-	}
-	if f.approvingReviews != 1 {
-		reviews := f.approvingReviews
-		p.ApprovingReviews = &reviews
 	}
 	pin := "no bedrock pinned"
 	if d.running().heldToPin() {
@@ -393,7 +391,11 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 	if err != nil {
 		return nil, err
 	}
-	budget, err := monthlyBudget(f.monthlyBudget, ask)
+	budget, err := monthlyBudget(f.monthlyBudget)
+	if err != nil {
+		return nil, err
+	}
+	organizationsBudget, err := organizationsMonthlyBudget(f.organizationsMonthlyBudget, ask)
 	if err != nil {
 		return nil, err
 	}
@@ -407,17 +409,8 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 		Kind: org.RootKind, Prefix: prefix, OrganizationDomain: organization.Domain, OrganizationID: organization.ID, DirectoryCustomerID: organization.DirectoryCustomerID,
 		BillingAccount: billing, BreakGlassAccount: account, GithubOrganization: githubOrganization, GithubDefaultBranch: f.defaultBranch, GithubAppPrefix: f.appPrefix,
 		SourceRepo: prefix + "-root-infrastructure", Regions: []org.Region{{Name: f.region, Code: code}}, KeyOperators: f.keyOperators, Labels: f.labels,
-		BedrockVersion: version, BedrockSHA256: sum, MonthlyBudget: budget,
-	}
-	if f.approvingReviews != 1 {
-		reviews := f.approvingReviews
-		p.ApprovingReviews = &reviews
-	}
-	for _, domain := range f.domains {
-		if p.Domains == nil {
-			p.Domains = map[string]org.Domain{}
-		}
-		p.Domains[domain] = org.Domain{}
+		BedrockVersion: version, BedrockSHA256: sum, MonthlyBudget: budget, OrganizationsMonthlyBudget: organizationsBudget,
+		ApprovingReviews: approvingReviews(f), Domains: draftDomains(f.domains),
 	}
 	if err := p.ValidateDraft(); err != nil {
 		return nil, err
@@ -426,6 +419,31 @@ func (d deps) bootstrapDraft(ctx context.Context, cmd *cobra.Command, dir string
 		p.Prefix, organization.Domain, organization.ID, billing, githubOrganization, f.region, code, version, account)
 
 	return p, nil
+}
+
+// approvingReviews is the number of approving reviews a draft names: none at the default
+// of one, which the placement leaves unsaid.
+func approvingReviews(f *bootstrapFlags) *int {
+	if f.approvingReviews == 1 {
+		return nil
+	}
+	reviews := f.approvingReviews
+
+	return &reviews
+}
+
+// draftDomains are the domains a draft lists, each with nothing recorded yet; none when
+// no --domain is given.
+func draftDomains(domains []string) map[string]org.Domain {
+	if len(domains) == 0 {
+		return nil
+	}
+	listed := make(map[string]org.Domain, len(domains))
+	for _, domain := range domains {
+		listed[domain] = org.Domain{}
+	}
+
+	return listed
 }
 
 // breakGlassCredentials holds a run in a directory that holds a placement to the
@@ -455,9 +473,9 @@ func (d deps) breakGlassCredentials(ctx context.Context, p *org.Placement, path 
 
 // resumedDraft is the placement the directory already holds, written by a run that
 // stopped or by hand: it names everything, and a flag that names something is refused,
-// since the record decides. --region, --monthly-budget, --default-branch and
-// --approving-reviews count when they were given, whatever the value, so one given at its
-// default is refused too.
+// since the record decides. --region, --monthly-budget, --organizations-monthly-budget,
+// --default-branch and --approving-reviews count when they were given, whatever the
+// value, so one given at its default is refused too.
 func resumedDraft(path string, f *bootstrapFlags, given func(name string) bool, out io.Writer) (*org.Placement, error) {
 	p, err := org.ReadPlacementUnchecked(path)
 	if err != nil {
@@ -471,7 +489,7 @@ func resumedDraft(path string, f *bootstrapFlags, given func(name string) bool, 
 		"prefix": f.prefix != "", "organization": f.organization != "", "billing-account": f.billingAccount != "", "github-organization": f.githubOrganization != "",
 		domainFlag: len(f.domains) > 0, "key-operator": len(f.keyOperators) > 0, "label": len(f.labels) > 0, "app-prefix": f.appPrefix != "", "region-code": f.regionCode != "",
 		"library": len(f.libraries) > 0, "public-library": len(f.publicLibraries) > 0,
-		"region": given("region"), "monthly-budget": given("monthly-budget"), "default-branch": given("default-branch"), "approving-reviews": given("approving-reviews"),
+		"region": given("region"), "monthly-budget": given("monthly-budget"), "organizations-monthly-budget": given("organizations-monthly-budget"), "default-branch": given("default-branch"), "approving-reviews": given("approving-reviews"),
 	} {
 		if set {
 			named = append(named, "--"+flag)
@@ -568,28 +586,39 @@ func chooseBillingAccount(ctx context.Context, disc rootorg.Discovery, flag stri
 	return ask.Choose("The billing account the organization's projects link to:", choices)
 }
 
-// named is a value the flag gives, else the one typed at the terminal, else refused.
-// monthlyBudget is the spend budget on the whole billing account: the flag, or the
-// answer at the terminal, a positive whole number.
-func monthlyBudget(flag int64, ask *prompt.Prompter) (int64, error) {
+// monthlyBudget is the spend budget on the whole billing account: the flag, a positive
+// whole number; left out (0), the root organization names none, and none is made.
+func monthlyBudget(flag int64) (int64, error) {
+	if flag < 0 {
+		return 0, errors.Newf("--monthly-budget %d is not a positive whole number", flag)
+	}
+
+	return flag, nil
+}
+
+// organizationsMonthlyBudget is the spend budget on the organization's folder and each of
+// its hosting organizations' folders: the flag, or the answer at the terminal, a positive
+// whole number.
+func organizationsMonthlyBudget(flag int64, ask *prompt.Prompter) (int64, error) {
 	if flag > 0 {
 		return flag, nil
 	}
 	if flag < 0 {
-		return 0, errors.Newf("--monthly-budget %d is not a positive whole number", flag)
+		return 0, errors.Newf("--organizations-monthly-budget %d is not a positive whole number", flag)
 	}
-	answer, err := named("", "monthly-budget", "The spend budget on the whole billing account, in whole units of its currency a month (alerts at 50, 90 and 100 percent of it go to the account's administrators and users):", ask)
+	answer, err := named("", "organizations-monthly-budget", "The spend budget on the organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month (alerts at 50, 90 and 100 percent of it go to the account's administrators and users):", ask)
 	if err != nil {
 		return 0, err
 	}
 	budget, err := strconv.ParseInt(strings.TrimSpace(answer), 10, 64)
 	if err != nil || budget <= 0 {
-		return 0, errors.Newf("%q is not a positive whole number for --monthly-budget", answer)
+		return 0, errors.Newf("%q is not a positive whole number for --organizations-monthly-budget", answer)
 	}
 
 	return budget, nil
 }
 
+// named is a value the flag gives, else the one typed at the terminal, else refused.
 func named(flag, name, question string, ask *prompt.Prompter) (string, error) {
 	if flag != "" {
 		return flag, nil

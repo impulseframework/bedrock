@@ -529,7 +529,19 @@ the mailbox), and its app password (`APP_MAIL_APP_PASSWORD`) a secret the migrat
 reads too, since the data level opens the sender;
 a main package under `cmd/deployment/migrate` becomes the migrate command, which the
 pipeline takes out of each build's image and runs on the build worker as the deploy
-identity, granted database admin on the application's own database by the stack; a main package
+identity, granted database admin on the application's own database by the stack, and the
+configuration levels it constructs, which decide the settings and secrets the pipeline
+hands it, are read from what the application declares: the `Open` of the
+`deployment.Command` that its `main.go` hands the framework's `deployment.Main`
+(`Open: config.NewDataConfiguration`, in `pkg/deploy` as `impulse new` writes it); a
+migrate command that is a program of the application's own, one that hands no command to
+`deployment.Main`, is refused with what to write, and nothing beyond that declaration is
+read: the command is taken to be the one `deployment.Command` literal of the package
+`main.go` names, whichever function holds it, and a level that other code constructs
+(another field of the command, `main.go` beside its call of `deployment.Main`, another
+file of either package) or a change made to the command after its literal is not seen.
+Build each level the migrate command needs by calling its constructor in `Open` itself;
+bedrock does not look inside the functions you call. A main package
 under `cmd/jobs` becomes the job process: a template Cloud Run job in the primary
 region (never run, never deployed to; each build copies it into a job of its own, named
 after it with the build's version, on the build's image), its runtime identity with the
@@ -2188,7 +2200,12 @@ holds no key: it exchanges GitHub's short-lived token for the environment's oper
 identity through the environment's workload identity pool (`2-env`), whose provider
 trusts tokens of the organization's repositories alone, from the operations workflow
 file, run in that Environment, and whose binding on the identity narrows that to the
-application's own repository. With that identity, which may start the environment's
+application's own repository. The organization and the repository are matched by the
+numeric ids GitHub gave them, which `1-org` reads and publishes, not by their names: a
+repository deleted and made again under the same name has a new id, and its workflow is
+refused the identity until `1-org` and then `2-env` are applied again (the apply
+trigger, started by hand with `_LAYER`).
+With that identity, which may start the environment's
 triggers and read the builds they start and nothing else (`1-org`'s
 `cloudBuildTriggerRunner`), the job runs the environment's version trigger for the
 release with `_RESTORE` and `_REQUESTER`, and waits for the build to its end, an
@@ -2867,9 +2884,13 @@ the branch has taken since, takes off what the withdrawal left, records the mark
 the hand-off. No grant is given by hand in between. A created organization is left alone.
 `org plan` says on
 the pull request what its merge creates. Left by hand, after the creation: the role groups
-as the hosting README says; its spend budget the creation made
-on its folder from its record (`monthlyBudget`), and the root organization's apply keeps it
-beside its own on the whole billing account, with the billing export's dataset in the root
+as the hosting README says; it has no spend budget of its own: the creation added its
+folder to the folders the root organization's budget counts, one amount for that
+organization's own folder and every hosting organization's (`organizationsMonthlyBudget`
+in its `placement.json`), and the root organization's apply keeps that budget
+beside its own on the whole billing account, which a root organization names or leaves out
+(`monthlyBudget` in its `placement.json`: a billing account that several root organizations
+share is watched whole by the one that names it), with the billing export's dataset in the root
 project (the root `README.md`, "Spend budgets and the billing export"). `org check` in any organization
 lists each grant on the organization's folder to a principal outside it (neither the
 break-glass account nor an identity in one of its projects), beside the leftover grants of
@@ -2885,7 +2906,9 @@ serve`, `org hostnames` and `org retire` refuse a root organization, since there
 nothing for them to act on; `org destroy` deletes the root project, and with it the
 secrets, the zones, the connection, the triggers, the identities and the state bucket,
 takes the creating identity's grants off the organization node and the billing account
-and its spend budget off the account, and deletes the folder, refused while a hosting organization is recorded as created
+and its spend budgets (the one on the organizations' folders, and the one on the whole
+account where one stands) off the account, and deletes the folder, refused while a hosting
+organization is recorded as created
 (destroyed first, in its own repository, and its entry taken out), so a root organization
 is destroyed once no domain is delegated to it; and `domain check` reads its domains and
 labels (bedrock domain, above). Handing a label onward is two pull requests: the hosting
@@ -3025,10 +3048,15 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
    Account (GitHub prerequisites, below).
 4. In a terminal, as the break-glass account: `gcloud auth application-default login`,
    then `bedrock org bootstrap <dir> --prefix <prefix> --github-organization <login>
-   --monthly-budget <units>`, with the token in `GITHUB_TOKEN` or typed when asked, and
-   a browser for the three GitHub Apps. From here the root organization's two triggers
-   run on its repository, and the delegation of each domain is the customer's (`bedrock
-   domain check`).
+   --organizations-monthly-budget <units> [--monthly-budget <units>]`, with the token in
+   `GITHUB_TOKEN` or typed when asked, and a browser for the three GitHub Apps;
+   `--organizations-monthly-budget` is the amount of the spend budget on the
+   organization's folder and each of its hosting organizations' folders, one budget for
+   all of them, asked for when left out, and `--monthly-budget` makes the spend budget on
+   the whole billing account, and is left out where another root organization on the same
+   billing account names one. From here the root organization's two triggers run on its
+   repository, and the delegation of each domain is the customer's (`bedrock domain
+   check`).
 5. In the Billing console, as the break-glass account, once per billing account: the
    billing export (standard usage cost, detailed usage cost and pricing), pointed at the
    dataset `billing` in the root project, which the bootstrap made; `bedrock org check`
@@ -3036,10 +3064,10 @@ organization"; a hosting organization's `README.md`, "Created by the root organi
 6. In the Workspace Admin console: one team group per environment of the hosting
    organization to come (`teamGroups`).
 7. In the root organization's repository: `bedrock org create <prefix>`, the record
-   filled in (its spend budget among the rest, `monthlyBudget`), `bedrock org create
-   <prefix>` again, and the pull request. The merge creates the organization, repository
-   and all, budget included, and opens the hand-off pull request, whose merge records
-   its folder.
+   filled in, `bedrock org create <prefix>` again, and the pull request. The merge creates
+   the organization, repository and all, adds its folder to the folders the root
+   organization's spend budget counts, and opens the hand-off pull request, whose merge
+   records its folder.
 8. In the Admin console of the Workspace whose people they hold, for each application
    before its first sign-in: its role groups, `<group prefix><role>@<domain>`, made by
    the organization in its own Workspace for its own people and by a customer in the
@@ -3344,8 +3372,8 @@ stands in an environment (`bedrock destroy --all` from its checkout, which takes
 backups of its databases and the data down). The code typed back gates the run (`--yes`
 stands in for it). A retired application is registered again as a new one.
 
-`org destroy` deletes every project of the organization and takes its spend budget and its
-boot and org identities' Billing Account User off the billing account, by a person at their own computer with their own sign-in (the break-glass account, holding Owner on the organization's folder
+`org destroy` deletes every project of the organization and takes its boot and org
+identities' Billing Account User off the billing account, by a person at their own computer with their own sign-in (the break-glass account, holding Owner on the organization's folder
 for the run; `GITHUB_TOKEN`, or gh's token, for
 1-org's GitHub provider: the infrastructure GitHub App's installation token, or an
 organization owner's). It says what goes, project by project, and asks for the prefix typed
@@ -3558,6 +3586,14 @@ organization's GitHub plan, so its plan must include all four.
   on all repositories; and Google's Cloud Build GitHub App,
   installed on the organization for all repositories as the Bot Account before the
   bootstrap, which finds the installation through the infrastructure app.
+- **Tokens for one repository's step.** An installation token bedrock mints for a step
+  that works in one repository reaches that repository alone and carries the permissions
+  the step uses: Pull requests, read and write, for what the pipeline says on a pull
+  request, and with them Issues, read, for a plan's comment, which reads the pull
+  request as an issue to find the comment it rewrites; Deployments, read and write, as
+  well for the talk-back; Contents, Issues and Pull requests, read and write, for the
+  release job; each with Metadata, read. The infrastructure app's tokens, whose work is
+  across the organization's repositories, carry all the app holds.
 
 And one account: the Bot Account (`githubBotAccount`, under bedrock org above), a
 GitHub user that is an owner of the organization and acts for no person, whose classic
@@ -3746,3 +3782,31 @@ the Go stage's toolchain, which reaches the image as the standard library inside
 binaries: a Go release that fixes a finding of severity high is taken up by a new digest of
 the Go image, in the template and in `goImage`. An application seeded earlier keeps its
 Dockerfile, which is its own, and moves a digest there by hand.
+
+The images the pipeline's and the triggers' steps run in are named by digest too
+(`gcloudImage`, `dockerImage` and `openTofuImage` in `internal/render/view.go`; the
+first and the last are restated in `internal/org/steps.go`, and a test holds the two
+files together): Google's `gcr.io/cloud-builders/gcloud` and
+`gcr.io/cloud-builders/docker`, each at the digest its `latest` tag had when it was
+read, and `ghcr.io/opentofu/opentofu` at the digest of the tag of the version
+`internal/org/templates/.opentofu-version.tmpl` names. Each is the tag's own digest (the
+`skopeo` command above, piped to `sha256sum`). Nothing moves them but a change to those
+constants, then `-update` for the goldens of `internal/render` and `internal/org`. The
+OpenTofu digest moves with its version. Google's two sit beside the Go and Node pins: a
+change that moves any of the pins moves them too, to the digests their tags have that
+day.
+
+The fixture applications under `internal/derive/testdata` are kept by hand and do not
+follow the framework. The `new application` workflow
+(`.github/workflows/new-application.yml`) is where a change to what `impulse new` writes
+that bedrock cannot read fails: on every pull request and on a push to master it makes two
+applications with the released `impulse`, at the version this module's `go.mod` requires,
+the application as the command makes it and one with file storage and two sites, and runs
+`bedrock render`, `bedrock check` and `bedrock migration check` in each with bedrock built
+from the commit, and holds each rendered stack to saying that the migrate command reads
+the core and data levels, which is what the `Open` that `impulse new` writes opens. So it
+fails on the pull request that moves this module to an impulse release whose applications
+bedrock cannot read, or from whose migrate command it reads other levels. Its commands are
+`.github/scripts/new-application.sh <directory>`, which runs anywhere `impulse`,
+`bedrock`, `go`, `bun` and `git` are on the path and a container can start (the generators
+start the Spanner emulator in one).

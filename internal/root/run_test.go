@@ -68,6 +68,34 @@ func build(p *org.Placement, pr string) string {
 	return string(data)
 }
 
+// wantTokenRequests holds the token requests made since the first since to one per app
+// named, in order, each for the app's installation: the infrastructure app's for the whole
+// installation, with no body; the deployer app's for the plan's comment, on the source
+// repository alone with the permissions a plan's comment takes.
+func (w *world) wantTokenRequests(t *testing.T, since int, roles ...org.AppRole) {
+	t.Helper()
+
+	want := make([]string, 0, len(roles))
+	for _, role := range roles {
+		id, err := strconv.ParseInt(w.p.AppID(role), 10, 64)
+		if err != nil {
+			t.Fatalf("%s is App %q: %v", role.Title(), w.p.AppID(role), err)
+		}
+		body := ""
+		if role == org.DeployerApp {
+			body = `{"repositories":["` + w.p.SourceRepo + `"],"permissions":{"issues":"read","metadata":"read","pull_requests":"write"}}`
+		}
+		want = append(want, strconv.FormatInt(id+1, 10)+" "+body)
+	}
+	got := make([]string, 0, len(w.srv.TokenRequests)-since)
+	for _, r := range w.srv.TokenRequests[since:] {
+		got = append(got, strconv.FormatInt(r.Installation, 10)+" "+r.Body)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("token requests (installation, body) = %q, want %q", got, want)
+	}
+}
+
 // TestPlanRun: the plan trigger's run reads the pull request's placement, says what the
 // merge would change, and posts it once on the pull request as the deployer app, updating
 // the same comment on a later push.
@@ -83,9 +111,11 @@ func TestPlanRun(t *testing.T) {
 	rc.Builds = (&fakeBuilds{build: build(w.p, "7")}).open
 	req := &root.RunRequest{BuildID: "b-1", Project: w.p.Projects[org.RootProjectKey], Location: "us-central1", Dir: dir}
 	var out bytes.Buffer
+	since := len(w.srv.TokenRequests)
 	if err := root.PlanRun(context.Background(), w.clients, rc, req, &out); err != nil {
 		t.Fatalf("PlanRun() error = %v\n%s", err, out.String())
 	}
+	w.wantTokenRequests(t, since, org.InfrastructureApp, org.DeployerApp)
 	for _, want := range []string{
 		"zones: the apply creates the zone imr-root-gbl-dns-harbor-example for harbor.example",
 		"Posted the report on pull request #7 as the deployer app.",
@@ -157,9 +187,11 @@ func TestApplyRun(t *testing.T) {
 	rc.Builds = (&fakeBuilds{build: build(w.p, "")}).open
 	req := &root.RunRequest{BuildID: "b-1", Project: w.p.Projects[org.RootProjectKey], Location: "us-central1", Dir: dir}
 	var out bytes.Buffer
+	since := len(w.srv.TokenRequests)
 	if err := root.ApplyRun(context.Background(), w.clients, rc, req, &out); err != nil {
 		t.Fatalf("ApplyRun() error = %v\n%s", err, out.String())
 	}
+	w.wantTokenRequests(t, since, org.InfrastructureApp)
 	if !strings.Contains(out.String(), "zones: creates the zone imr-root-gbl-dns-harbor-example for harbor.example") {
 		t.Errorf("output:\n%s", out.String())
 	}
@@ -225,9 +257,11 @@ func TestPlanRunStopped(t *testing.T) {
 	stop := errors.New("the budgets of the billing account could not be listed in this test")
 	w.fake.Refuse["Budgets"] = stop
 	out.Reset()
+	since := len(w.srv.TokenRequests)
 	if err := root.PlanRun(context.Background(), w.clients, rc, req, &out); !errors.Is(err, stop) {
 		t.Fatalf("PlanRun() of a plan that stops = %v, want the stop's error\n%s", err, out.String())
 	}
+	w.wantTokenRequests(t, since, org.InfrastructureApp, org.DeployerApp)
 	for _, want := range []string{
 		stoppedLine + "zones: the apply creates the zone imr-root-gbl-dns-harbor-example for harbor.example\n",
 		"\nBefore the stop: ",
@@ -487,7 +521,6 @@ func creating(t *testing.T) (*world, *root.RunClients, string) {
 		TeamGroups:     map[string]string{"tst": "team-tst@imp.example", "stg": "team-stg@imp.example", "prd": "team-prd@imp.example"},
 		ContactDomains: []string{"@imp.example"},
 		Projects:       map[string]string{"boot": "rgb-boot-gbl-core-e5f6"},
-		MonthlyBudget:  500,
 	}
 	if err := org.Fill(w.p, record); err != nil {
 		t.Fatal(err)
@@ -515,6 +548,34 @@ func creating(t *testing.T) (*world, *root.RunClients, string) {
 	}
 
 	return w, rc, dir
+}
+
+// organizationsBudgetFolders are the folders the root organization's budget on the
+// organizations' folders counts on the world's billing account.
+func organizationsBudgetFolders(t *testing.T, w *world) []string {
+	t.Helper()
+
+	for _, b := range w.fake.SpendBudgets[w.p.BillingAccount] {
+		if b.DisplayName == org.OrganizationsBudgetName(w.p.Prefix) {
+			return b.Ancestors
+		}
+	}
+	t.Fatalf("no budget %q stands: %+v", org.OrganizationsBudgetName(w.p.Prefix), w.fake.SpendBudgets[w.p.BillingAccount])
+
+	return nil
+}
+
+// createdRgbFolder is the folder the creation made for rgb at the organization node, as
+// a budget names it.
+func createdRgbFolder(t *testing.T, w *world) string {
+	t.Helper()
+
+	folder := w.fake.Folders["organizations/"+w.p.OrganizationID+"|rgb"]
+	if folder == "" {
+		t.Fatal("the creation made no folder rgb at the organization node")
+	}
+
+	return "folders/" + folder
 }
 
 // TestApplyRunCreated: an apply that creates a hosting organization names it and its
@@ -551,6 +612,52 @@ func TestApplyRunCreated(t *testing.T) {
 		}
 		if _, err := w.fake.Read(context.Background(), w.p.StateBucket, root.MarkerObject); err != nil {
 			t.Errorf("the finished apply left no marker: %v", err)
+		}
+		if got, want := organizationsBudgetFolders(t, w), []string{"folders/100", "folders/123456789012345", createdRgbFolder(t, w)}; !slices.Equal(got, want) {
+			t.Errorf("the budget %q counts %v, want %v", "imr organizations", got, want)
+		}
+		if want := w.p.CreatingIdentity(); !slices.Equal(w.fake.BudgetIdentities, []string{want}) {
+			t.Errorf("the apply opened the Budgets API as %v, want as the creating identity %s", w.fake.BudgetIdentities, want)
+		}
+	})
+
+	t.Run("a creation that stops after its seed", func(t *testing.T) {
+		t.Parallel()
+
+		w, rc, dir := creating(t)
+		// The creation grants the new identities Billing Account User after its first
+		// apply, past the seed and the hook that adds the folder to the budget.
+		stop := errors.New("refused in this test")
+		w.fake.Refuse["GrantBillingAccount"] = stop
+		var out bytes.Buffer
+		if err := apply(w, rc, dir, &out); !errors.Is(err, stop) {
+			t.Fatalf("ApplyRun() of a creation that stops = %v, want the stop's error\n%s", err, out.String())
+		}
+		three := []string{"folders/100", "folders/123456789012345", createdRgbFolder(t, w)}
+		if got := organizationsBudgetFolders(t, w); !slices.Equal(got, three) {
+			t.Errorf("after the stopped creation, the budget %q counts %v, want %v", "imr organizations", got, three)
+		}
+
+		// The next push finishes the creation; the budget still counts the three folders,
+		// and a check while the hand-off waits is clean.
+		delete(w.fake.Refuse, "GrantBillingAccount")
+		out.Reset()
+		if err := apply(w, rc, dir, &out); err != nil {
+			t.Fatalf("ApplyRun() after the stop error = %v\n%s", err, out.String())
+		}
+		if got := organizationsBudgetFolders(t, w); !slices.Equal(got, three) {
+			t.Errorf("after the creation finished, the budget %q counts %v, want %v", "imr organizations", got, three)
+		}
+		p, err := org.ReadPlacement(filepath.Join(dir, org.PlacementFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		check, err := root.Run(context.Background(), w.clients, &root.Request{Placement: p, Dir: dir, Mode: root.Check, Commit: "abc1234", GitHubToken: "test-token"}, io.Discard)
+		if err != nil {
+			t.Fatalf("Run(Check) error = %v", err)
+		}
+		if !check.Clean() {
+			t.Errorf("the check while the hand-off waits is not clean: %v", whats(check))
 		}
 	})
 

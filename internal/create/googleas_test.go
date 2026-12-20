@@ -24,7 +24,7 @@ const creator = "sa-creator@imr-root-gbl-core-f2a4.iam.gserviceaccount.com"
 // nothing else. A client opened without it would act as the process's own identity, the
 // apply trigger's runner, which shows at that client's first call alone; an option given
 // to the impersonation would change the credentials the identity is impersonated with, so
-// any option fails the test. The impersonation and the ten constructors are the package's
+// any option fails the test. The impersonation and the nine constructors are the package's
 // variables, which hold functions here that record what NewGoogleAs calls them with
 // (recordImpersonations, recordGoogleOpenings) and open each client without credentials
 // and without a network. Each client's options are read to be the one that carries the
@@ -144,7 +144,7 @@ func (o openings) forget() {
 	}
 }
 
-// recordGoogleOpenings puts a function in the place of each of the ten constructors the
+// recordGoogleOpenings puts a function in the place of each of the nine constructors the
 // set opens its clients with, for the length of the test, and answers the calls they get
 // (recordOpenings). In place of the options a constructor was called with, each gRPC
 // client opens on a connection of its own that is never dialed, and each other client
@@ -171,7 +171,6 @@ func recordGoogleOpenings(t *testing.T) openings {
 		"storage":      recordOpenings(t, &newStorageClient, unauthenticated),
 		"secrets":      recordOpenings(t, &newSecretManagerClient, onConnection),
 		"dns":          recordOpenings(t, &newDNSService, unauthenticated),
-		"budgets":      recordOpenings(t, &newBudgetsClient, unauthenticated),
 	}
 	lists := reflect.TypeFor[googleOptions]()
 	for i := range lists.NumField() {

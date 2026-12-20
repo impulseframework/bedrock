@@ -1443,7 +1443,7 @@ func (d *datasets) Tables(ctx context.Context, project, dataset string) ([]Table
 		if err != nil {
 			return nil, errors.Wrapf(err, "bigquery.TablesService.Get(): %s.%s.%s", project, dataset, id)
 		}
-		tables = append(tables, TableInfo{ID: id, LastModified: time.UnixMilli(int64(t.LastModifiedTime))}) //nolint:gosec // milliseconds since 1970 fit an int64 for the next 290 million years
+		tables = append(tables, TableInfo{ID: id, LastModified: time.UnixMilli(int64(t.LastModifiedTime))})
 	}
 
 	return tables, nil

@@ -551,7 +551,7 @@ func TestEngineReleaseSecretsRefused(t *testing.T) {
 		w := newWorld(t)
 		withLibrary(t, w)
 		owner := w.p.GithubOrganization
-		delete(w.srv.Apps[w.p.GithubInfrastructureAppID].Record.Permissions, org.PermissionOrgSecrets)
+		delete(w.srv.Apps[w.p.GithubInfrastructureAppID].Record.Permissions, github.PermissionOrgSecrets)
 		w.srv.OrgSecretsRefused[owner] = true
 		var out bytes.Buffer
 		_, err := root.Run(context.Background(), w.clients, &root.Request{Placement: w.p, Dir: w.dir, Mode: root.Check, Commit: "abc1234", GitHubToken: "test-token"}, &out)
@@ -616,8 +616,8 @@ func TestEngineReleaseSecretReadersAfterTheLastLibrary(t *testing.T) {
 	// former library still reads the key, so the permission that takes it off is not
 	// named among the ones to take off the app, at write, as the app was made, or at read.
 	infrastructure := w.srv.Apps[w.p.GithubInfrastructureAppID]
-	for _, level := range []string{org.LevelRead, org.LevelWrite} {
-		infrastructure.Record.Permissions[org.PermissionOrgSecrets] = level
+	for _, level := range []string{github.LevelRead, github.LevelWrite} {
+		infrastructure.Record.Permissions[github.PermissionOrgSecrets] = level
 		report, _ := w.run(t, root.Check, false)
 		sameSentences(t, "the findings of the check while the former library reads the key, the permission held at "+level, report.Findings, []string{spareChecks, spareFlows, reads})
 		sameSentences(t, "the changes of the check in the libraries section", mentioning(whats(report), "libraries: "), changes)

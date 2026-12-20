@@ -254,17 +254,23 @@ func (r *run) changedFiles(ctx context.Context, base, head string) ([]string, er
 // project that holds the keys (the root organization's root project). It is refused
 // while the app is not recorded.
 func (r *run) infrastructureToken(ctx context.Context) (string, error) {
-	return r.appToken(ctx, org.InfrastructureKey, r.p.GithubInfrastructureAppID, "the infrastructure app", orgLayer+"'s GitHub provider needs the infrastructure GitHub App, which the root organization's bootstrap made and the creation recorded (githubInfrastructureAppId in placement.json); its key is the alias "+org.KeyAlias+" of %s in the root organization's root project, added and pinned there (bedrock secret add github-infrastructure-key, bedrock secret pin github-infrastructure-key <version>)")
+	pemKey, err := r.appKey(ctx, org.InfrastructureKey, r.p.GithubInfrastructureAppID, "the infrastructure app", orgLayer+"'s GitHub provider needs the infrastructure GitHub App, which the root organization's bootstrap made and the creation recorded (githubInfrastructureAppId in placement.json); its key is the alias "+org.KeyAlias+" of %s in the root organization's root project, added and pinned there (bedrock secret add github-infrastructure-key, bedrock secret pin github-infrastructure-key <version>)")
+	if err != nil {
+		return "", err
+	}
+
+	return deploy.AppInstallationToken(ctx, r.clients.GitHub, r.p.GithubInfrastructureAppID, pemKey, r.owner, r.repo, "the infrastructure app")
 }
 
 // deployerToken mints the deployer GitHub App's installation token, which the plan
-// comments are posted with; empty, with the reason, while the app is not recorded or
-// the key's alias names no version yet.
+// comments are posted with: for the infrastructure repository alone, with the permissions
+// a plan's comment takes. Empty, with the reason, while the app is not recorded or the
+// key's alias names no version yet.
 func (r *run) deployerToken(ctx context.Context) (token, reason string, err error) {
 	if r.p.GithubDeployerAppID == "" || r.p.SecretVersionName(org.DeployerKey) == "" {
 		return "", "placement.json records no githubDeployerAppId, or no project holding the keys (0-bootstrap/README.md, \"The GitHub Apps' keys\"): the plans are in this log alone until both are recorded", nil
 	}
-	token, err = r.appToken(ctx, org.DeployerKey, r.p.GithubDeployerAppID, "the deployer app", "")
+	pemKey, err := r.appKey(ctx, org.DeployerKey, r.p.GithubDeployerAppID, "the deployer app", "")
 	if err != nil {
 		if status.Code(errors.Cause(err)) == codes.NotFound {
 			return "", "the alias " + org.KeyAlias + " of " + r.p.SecretVersionName(org.DeployerKey) + " names no version: the root organization that holds the keys pins one (bedrock secret pin github-deployer-key <version> there) and its apply sets the alias; the plans are in this log alone until then", nil
@@ -272,29 +278,33 @@ func (r *run) deployerToken(ctx context.Context) (token, reason string, err erro
 
 		return "", "", err
 	}
+	token, err = deploy.AppRepositoryToken(ctx, r.clients.GitHub, r.p.GithubDeployerAppID, pemKey, r.owner, r.repo, "the deployer app", deploy.PlanCommentPermissions)
+	if err != nil {
+		return "", "", err
+	}
 
 	return token, "", nil
 }
 
-// appToken mints an app's installation token from its key's alias in the project that
-// holds the keys; unset names the refusal when the app's id is not recorded or no project
-// holds the keys, with the secret the key is in.
-func (r *run) appToken(ctx context.Context, key, appID, what, unset string) (string, error) {
+// appKey reads an app's private key from its key's alias in the project that holds the
+// keys; unset names the refusal when the app's id is not recorded or no project holds the
+// keys, with the secret the key is in.
+func (r *run) appKey(ctx context.Context, key, appID, what, unset string) ([]byte, error) {
 	version := r.p.SecretVersionName(key)
 	if appID == "" || version == "" {
-		return "", errors.Newf(unset, r.p.SecretContainer(key))
+		return nil, errors.Newf(unset, r.p.SecretContainer(key))
 	}
 	secrets, err := r.clients.Secrets(ctx)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer secrets.Close()
 	pemKey, err := secrets.Access(ctx, version)
 	if err != nil {
-		return "", errors.Wrapf(err, "%s's key (%s)", what, version)
+		return nil, errors.Wrapf(err, "%s's key (%s)", what, version)
 	}
 
-	return deploy.AppInstallationToken(ctx, r.clients.GitHub, appID, pemKey, r.owner, r.repo, what)
+	return pemKey, nil
 }
 
 // joined joins words as a sentence does: a, b and c.

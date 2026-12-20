@@ -17,11 +17,12 @@ import (
 
 // The images the steps run in: gcloud's (bash, curl and python3), the Go image a commit
 // pin is built in, pinned at the digest the application pipeline builds with, and the
-// OpenTofu image the check and the commands run in.
+// OpenTofu image the check and the commands run in, each at the digest the application
+// pipeline names.
 const (
-	gcloudImage   = "gcr.io/cloud-builders/gcloud"
+	gcloudImage   = "gcr.io/cloud-builders/gcloud@sha256:9dbfff03c99ecaf0c49f50503fac6b739495f68ad8c31b7409ce76bdf4dedfb2"
 	goImage       = "cgr.dev/chainguard/go@sha256:e92407de7ac3dc24dea6a588eb0edd3eb3d11730f1adb4b9acd5bde6ed293ae8"
-	openTofuImage = "ghcr.io/opentofu/opentofu:1.12.6"
+	openTofuImage = "ghcr.io/opentofu/opentofu@sha256:22cb52f6c5bf5c72a48a8f56d993d8df3e9462b1cdfb5db7e77143c87e8d159f"
 )
 
 // goInstallEnv is the environment go install builds a commit pin in, the application

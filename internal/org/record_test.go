@@ -12,7 +12,7 @@ import (
 // the organization's own to decide, and nothing the root organization supplies.
 func hostingRecord() *Placement {
 	return &Placement{
-		Prefix: "rgb", AppsDomain: "apps.rgb.example", Spanner: Spanner{Config: "nam10"}, MonthlyBudget: 500,
+		Prefix: "rgb", AppsDomain: "apps.rgb.example", Spanner: Spanner{Config: "nam10"},
 		Regions:        []Region{{Name: "us-central1", Code: "uc1"}, {Name: "us-west3", Code: "uw3"}},
 		TeamGroups:     map[string]string{"tst": "team-tst@imp.example", "stg": "team-stg@imp.example", "prd": "team-prd@imp.example"},
 		ContactDomains: []string{"@imp.example"},
@@ -89,6 +89,7 @@ func TestFill(t *testing.T) {
 		{name: "no apps domain", mutate: func(h *Placement) { h.AppsDomain = "" }, wantErr: "organizations/rgb/placement.json needs what is the organization's own to decide"},
 		{name: "one region", mutate: func(h *Placement) { h.Regions = h.Regions[:1] }, wantErr: "needs what is the organization's own to decide"},
 		{name: "no team group", mutate: func(h *Placement) { h.TeamGroups = nil }, wantErr: "needs what is the organization's own to decide"},
+		{name: "a spend budget of its own", mutate: func(h *Placement) { h.MonthlyBudget = 500 }, wantErr: "monthlyBudget is set, and a hosting organization has no spend budget of its own: its folder is counted by its root organization's budget, whose amount that organization's placement.json names (organizationsMonthlyBudget); take monthlyBudget out"},
 		{
 			name:    "another billing account than the root organization's",
 			mutate:  func(h *Placement) { h.BillingAccount = "ABCDEF-012345-6789AB" },

@@ -52,7 +52,7 @@ func guardPlan(ctx context.Context, clients *Clients, w Workspace, build *Build,
 	}
 	list := "  " + strings.Join(offenders, "\n  ")
 	fmt.Fprintf(out, "Build REJECTED: the plan touches resources that are not pull request %s's:\n%s\n", subs[prNumberSub], list)
-	pr, err := speaker(ctx, clients, build, env, true)
+	pr, err := speaker(ctx, clients, build, env, true, CommentPermissions)
 	if err != nil {
 		return err
 	}

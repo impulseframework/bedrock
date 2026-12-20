@@ -217,7 +217,7 @@ func (p *Placement) ValidateDraft() error {
 	if err := derive.ValidateRegionName("regions[0].name", p.Regions[0].Name); err != nil {
 		return err
 	}
-	for _, validate := range []func() error{p.validateDirectoryCustomer, p.validateAppNames, p.validateApprovingReviews, p.validateKeyHolding, p.validateCiLargeRunner, p.validateDomains, p.validateMonthlyBudget} {
+	for _, validate := range []func() error{p.validateDirectoryCustomer, p.validateAppNames, p.validateApprovingReviews, p.validateKeyHolding, p.validateCiLargeRunner, p.validateDomains, p.validateBudgets} {
 		if err := validate(); err != nil {
 			return err
 		}

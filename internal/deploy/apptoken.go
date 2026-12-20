@@ -1,12 +1,16 @@
-// apptoken.go lends the pipeline's GitHub App sign-in to the organization's commands:
-// bedrock org plan posts the layers' plans as the deployer app and mints 1-org's GitHub
-// token from the infrastructure app's key, with the same JWT and installation token the
-// pipeline's talk-back makes.
+// apptoken.go lends the pipeline's GitHub App sign-in to the organization's commands, and
+// holds the permissions a token for one repository's step carries: bedrock org plan posts
+// the layers' plans as the deployer app, with a token for the infrastructure repository
+// alone (the one-repository mint), and mints 1-org's GitHub token from the infrastructure
+// app's key, for the whole installation, with the same JWT the pipeline's talk-back makes.
 
 package deploy
 
 import (
 	"context"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/go-playground/errors/v5"
@@ -14,19 +18,54 @@ import (
 	"github.com/impulseframework/bedrock/internal/github"
 )
 
+// The permissions a token for one repository's step carries, by GitHub's name of each to
+// its level: what the step's calls take in GitHub's table of the permissions each
+// endpoint requires, and no more. Each names Metadata read, which every app holds.
+var (
+	// CommentPermissions are for a step that posts comments on a pull request: what the
+	// pipeline says on a pull request.
+	CommentPermissions = map[string]string{
+		github.PermissionMetadata:     github.LevelRead,
+		github.PermissionPullRequests: github.LevelWrite,
+	}
+	// PlanCommentPermissions are for a plan's one comment, which the next push's plan finds
+	// and rewrites: finding it reads the pull request as an issue, for its count of
+	// comments, which takes Issues read (GitHub's "Get an issue").
+	PlanCommentPermissions = map[string]string{
+		github.PermissionIssues:       github.LevelRead,
+		github.PermissionMetadata:     github.LevelRead,
+		github.PermissionPullRequests: github.LevelWrite,
+	}
+	// TalkBackPermissions are for the talk-back, which also reads and makes the pull
+	// request's deployments and their statuses.
+	TalkBackPermissions = map[string]string{
+		github.PermissionDeployments:  github.LevelWrite,
+		github.PermissionMetadata:     github.LevelRead,
+		github.PermissionPullRequests: github.LevelWrite,
+	}
+	// ReleasePermissions are for the release job, the merge-back guard and release-please:
+	// the four the release app holds in every root organization (internal/org's
+	// declaration), not a reading of release-please's calls, which were not all read. The
+	// job's own calls take Contents read and Pull requests read; release-please's comment
+	// and label calls take Pull requests write.
+	ReleasePermissions = map[string]string{
+		github.PermissionContents:     github.LevelWrite,
+		github.PermissionIssues:       github.LevelWrite,
+		github.PermissionMetadata:     github.LevelRead,
+		github.PermissionPullRequests: github.LevelWrite,
+	}
+)
+
 // AppInstallationToken mints a GitHub App's installation token on the repository from
 // the app's private key in PEM: a JWT signed with the key asks GitHub for the app's
-// installation on the repository and then for a token good for an hour. what names the
-// app in a refusal (the deployer app, the infrastructure app).
+// installation on the repository and then for a token good for an hour, which carries all
+// of the app's permissions on every repository of the installation. It is for the
+// infrastructure app, whose work is across the organization. what names the app in a
+// refusal.
 func AppInstallationToken(ctx context.Context, gh GitHubFunc, appID string, pemKey []byte, owner, repo, what string) (string, error) {
-	jwt, err := appJWT(appID, pemKey, time.Now())
+	app, installation, err := appInstallation(ctx, gh, appID, pemKey, owner, repo, what)
 	if err != nil {
-		return "", errors.Wrapf(err, "%s's key", what)
-	}
-	app := gh(jwt)
-	installation, err := app.RepositoryInstallation(ctx, owner, repo)
-	if err != nil {
-		return "", errors.Wrapf(err, "%s %s's installation on %s/%s", what, appID, owner, repo)
+		return "", err
 	}
 	token, err := app.InstallationToken(ctx, installation)
 	if err != nil {
@@ -34,6 +73,51 @@ func AppInstallationToken(ctx context.Context, gh GitHubFunc, appID string, pemK
 	}
 
 	return token, nil
+}
+
+// AppRepositoryToken mints a GitHub App's installation token that reaches the repository
+// alone, with the permissions given and no others, from the app's private key in PEM.
+// what names the app in a refusal.
+func AppRepositoryToken(ctx context.Context, gh GitHubFunc, appID string, pemKey []byte, owner, repo, what string, permissions map[string]string) (string, error) {
+	app, installation, err := appInstallation(ctx, gh, appID, pemKey, owner, repo, what)
+	if err != nil {
+		return "", err
+	}
+	token, err := app.RepositoryToken(ctx, installation, repo, permissions)
+	if err != nil {
+		return "", repositoryTokenRefused(err, what, appID, installation, owner, repo, permissions)
+	}
+
+	return token, nil
+}
+
+// appInstallation signs a JWT as the app with its private key in PEM and asks GitHub for
+// the app's installation on the repository: the client holding the JWT, and the
+// installation's id.
+func appInstallation(ctx context.Context, gh GitHubFunc, appID string, pemKey []byte, owner, repo, what string) (*github.Client, int64, error) {
+	jwt, err := appJWT(appID, pemKey, time.Now())
+	if err != nil {
+		return nil, 0, errors.Wrapf(err, "%s's key", what)
+	}
+	app := gh(jwt)
+	installation, err := app.RepositoryInstallation(ctx, owner, repo)
+	if err != nil {
+		return nil, 0, errors.Wrapf(err, "%s %s's installation on %s/%s", what, appID, owner, repo)
+	}
+
+	return app, installation, nil
+}
+
+// repositoryTokenRefused wraps a refused mint for one repository with the app, its
+// installation, the repository and the permissions asked for, each as name: level, by
+// name.
+func repositoryTokenRefused(err error, what, appID string, installation int64, owner, repo string, permissions map[string]string) error {
+	asked := make([]string, 0, len(permissions))
+	for _, name := range slices.Sorted(maps.Keys(permissions)) {
+		asked = append(asked, name+": "+permissions[name])
+	}
+
+	return errors.Wrapf(err, "a token for %s %s's installation %d, for %s/%s with %s", what, appID, installation, owner, repo, strings.Join(asked, ", "))
 }
 
 // AppIdentity asks GitHub which app a key signs as: a JWT issued by appID and signed with

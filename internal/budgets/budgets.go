@@ -1,7 +1,7 @@
 // Package budgets is the Cloud Billing Budgets API as bedrock uses it: the budgets of one
 // billing account, listed, made and brought to the amount a placement names (org.Budget).
-// The creation opens it as the creating identity, a Billing Account Administrator, and the
-// root organization's engine as the run's credentials or as that identity.
+// The root organization's engine opens it as the run's credentials or as the creating
+// identity, a Billing Account Administrator.
 package budgets
 
 import (
@@ -97,9 +97,10 @@ func (c *client) DeleteBudget(ctx context.Context, name string) error {
 }
 
 // DeleteNamed deletes the budget of the display name on the billing account, which is how
-// bedrock tells the budgets it made, and reports whether one stood. The destroys take
-// their own budget off this way: the root organization's (org.TotalBudgetName) and a
-// hosting organization's (org.HostingBudgetName).
+// bedrock tells the budgets it made, and reports whether one stood. The root
+// organization's destroy takes its own budgets off this way: the one on the
+// organizations' folders (org.OrganizationsBudgetName) and the one on the whole account
+// (org.TotalBudgetName).
 func DeleteNamed(ctx context.Context, c Client, billingAccount, displayName string) (bool, error) {
 	got, err := c.Budgets(ctx, billingAccount)
 	if err != nil {

@@ -1,6 +1,9 @@
 package github_test
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -56,5 +59,91 @@ func TestLatestPullRequest(t *testing.T) {
 				t.Errorf("LatestPullRequest() mismatch (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// tokenStandIn is the stand-in with its one app registered and installed, and a client
+// holding the app's JWT.
+func tokenStandIn(t *testing.T) (*githubtest.Server, *github.Client) {
+	t.Helper()
+
+	// The stand-in's app key is the kind GitHub issues an app: RSA, 2048 bits.
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_rsa_key.use-of-weak-rsa-key
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := githubtest.New(t)
+	srv.AppID, srv.AppKey, srv.AppInstallation = "4242", &key.PublicKey, 77
+
+	return srv, github.New(srv.URL, githubtest.AppJWT(t, "4242", key))
+}
+
+// TestRepositoryToken: a token for one repository is asked for with the repository and
+// the permissions in the body, as GitHub reads them, and the stand-in answers a token of
+// that request's own; a call that names no repository or no permission is refused before
+// anything is sent, since GitHub would answer it with the whole installation.
+func TestRepositoryToken(t *testing.T) {
+	t.Parallel()
+
+	const refusal = "a token for one repository names the repository and at least one permission"
+	tests := []struct {
+		name        string
+		repo        string
+		permissions map[string]string
+		wantErr     string
+	}{
+		{name: "the repository and its permissions", repo: "quill", permissions: map[string]string{github.PermissionPullRequests: github.LevelWrite, github.PermissionMetadata: github.LevelRead}},
+		{name: "no repository", permissions: map[string]string{github.PermissionMetadata: github.LevelRead}, wantErr: refusal},
+		{name: "no permission", repo: "quill", permissions: map[string]string{}, wantErr: refusal},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, app := tokenStandIn(t)
+			token, err := app.RepositoryToken(t.Context(), 77, tt.repo, tt.permissions)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("RepositoryToken() error = %v, want %q", err, tt.wantErr)
+				}
+				if len(srv.Calls) != 0 || len(srv.TokenRequests) != 0 {
+					t.Errorf("calls = %q, token requests = %+v, want none", srv.Calls, srv.TokenRequests)
+				}
+
+				return
+			}
+			if err != nil {
+				t.Fatalf("RepositoryToken() error = %v", err)
+			}
+			want := []githubtest.TokenRequest{{Installation: 77, Body: `{"repositories":["quill"],"permissions":{"metadata":"read","pull_requests":"write"}}`}}
+			if diff := cmp.Diff(want, srv.TokenRequests); diff != "" {
+				t.Errorf("token requests mismatch (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff([]string{"POST /app/installations/77/access_tokens"}, srv.Calls); diff != "" {
+				t.Errorf("calls mismatch (-want +got):\n%s", diff)
+			}
+			if token == "" || token == "test-token" {
+				t.Errorf("RepositoryToken() = %q, want a token of the request's own", token)
+			}
+		})
+	}
+}
+
+// TestInstallationTokenWhole: the token for the whole installation is asked for with no
+// body, and is the stand-in's token of every route.
+func TestInstallationTokenWhole(t *testing.T) {
+	t.Parallel()
+
+	srv, app := tokenStandIn(t)
+	token, err := app.InstallationToken(t.Context(), 77)
+	if err != nil {
+		t.Fatalf("InstallationToken() error = %v", err)
+	}
+	if diff := cmp.Diff([]githubtest.TokenRequest{{Installation: 77}}, srv.TokenRequests); diff != "" {
+		t.Errorf("token requests mismatch (-want +got):\n%s", diff)
+	}
+	if token != "test-token" {
+		t.Errorf("InstallationToken() = %q, want test-token", token)
 	}
 }

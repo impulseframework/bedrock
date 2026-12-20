@@ -124,13 +124,21 @@ type Placement struct {
 	DirectoryCustomerID string `json:"directoryCustomerId,omitempty"`
 	// BillingAccount is the billing account projects are linked to.
 	BillingAccount string `json:"billingAccount"`
-	// MonthlyBudget is the spend budget, in whole units of the billing account's currency
-	// a month: a hosting organization's own, on its folder, made by the creation; a root
-	// organization's, on the whole billing account, made by the bootstrap; both kept by the
-	// root organization's apply, with alerts at half, nine tenths and the whole of it to
-	// the billing account's administrators and users. Required: a budget nobody set is
-	// what the hand step it replaces existed to prevent.
+	// MonthlyBudget is a root organization's spend budget on the whole billing account, in
+	// whole units of the account's currency a month, made by the bootstrap or, named later,
+	// by the apply, and kept by the apply, with alerts at half, nine tenths and the whole of
+	// it to the billing account's administrators and users. Optional: a billing account
+	// that several root organizations share is watched whole by the one that names it. A
+	// hosting organization names none.
 	MonthlyBudget int64 `json:"monthlyBudget,omitempty"`
+	// OrganizationsMonthlyBudget is the one spend budget on a root organization's own
+	// folder and each of its hosting organizations' folders, in whole units of the billing
+	// account's currency a month, with the same alerts: made by the bootstrap and kept by
+	// the apply, which adds a hosting organization's folder at its creation. Required in a
+	// root organization with a cloud: a budget nobody set is what the hand step it replaces
+	// existed to prevent. A hosting organization names none; its root organization's
+	// counts its folder.
+	OrganizationsMonthlyBudget int64 `json:"organizationsMonthlyBudget,omitempty"`
 	// AppsDomain is the domain the applications' hostnames hang under, never the
 	// identity domain. A root organization has none.
 	AppsDomain string `json:"appsDomain,omitempty"`
@@ -592,7 +600,7 @@ func (p *Placement) Validate() error {
 		// What an organization with a Google Cloud side names; a root organization without
 		// one names none of it (validateNoCloud).
 		required["organizationDomain"], required["organizationId"], required["billingAccount"], required["breakGlassAccount"] = p.OrganizationDomain, p.OrganizationID, p.BillingAccount, p.BreakGlassAccount
-		validators = append(validators, p.validateDirectoryCustomer, p.validateBotAccount, p.validateMonthlyBudget)
+		validators = append(validators, p.validateDirectoryCustomer, p.validateBotAccount, p.validateBudgets)
 	}
 	for name, value := range required {
 		if strings.TrimSpace(value) == "" {
@@ -639,17 +647,31 @@ func (p *Placement) Validate() error {
 	return p.validateHosting()
 }
 
-// validateMonthlyBudget requires the spend budget: a hosting organization's on its
-// folder, a root organization's on the whole billing account, each a positive whole
-// amount in the billing account's currency a month.
-func (p *Placement) validateMonthlyBudget() error {
-	if p.MonthlyBudget <= 0 {
-		where := "its folder"
-		if p.IsRoot() {
-			where = "the whole billing account"
+// validateBudgets holds a placement to the spend budgets it may name, each a positive
+// whole amount in the billing account's currency a month. A root organization may leave
+// its budget on the whole billing account out (monthlyBudget): a billing account that
+// several root organizations share is watched whole by the one that names it, so the
+// account's total sends one set of mails. It must name the one budget on its own folder
+// and each of its hosting organizations' folders (organizationsMonthlyBudget): a budget
+// nobody set is what the hand step it replaces existed to prevent. A hosting
+// organization names neither: its root organization's budget counts its folder, and the
+// amount is that organization's to name.
+func (p *Placement) validateBudgets() error {
+	if !p.IsRoot() {
+		if p.MonthlyBudget != 0 {
+			return errors.New("monthlyBudget is set, and a hosting organization has no spend budget of its own: its folder is counted by its root organization's budget, whose amount that organization's placement.json names (organizationsMonthlyBudget); take monthlyBudget out")
+		}
+		if p.OrganizationsMonthlyBudget != 0 {
+			return errors.New("organizationsMonthlyBudget is set, and a hosting organization names no spend budget: its root organization names the one that counts its folder")
 		}
 
-		return errors.Newf("monthlyBudget is missing or not positive: the spend budget on %s, in whole units of the billing account's currency a month, which the root organization makes and keeps", where)
+		return nil
+	}
+	if p.MonthlyBudget < 0 {
+		return errors.Newf("monthlyBudget %d is not a positive whole number: a root organization names its spend budget on the whole billing account in whole units of the account's currency a month, or leaves monthlyBudget out and keeps none", p.MonthlyBudget)
+	}
+	if p.OrganizationsMonthlyBudget <= 0 {
+		return errors.New("organizationsMonthlyBudget is missing or not positive: the spend budget on this organization's folder and each of its hosting organizations' folders, in whole units of the billing account's currency a month, which the bootstrap makes and the apply keeps")
 	}
 
 	return nil

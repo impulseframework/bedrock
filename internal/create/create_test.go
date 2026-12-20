@@ -52,7 +52,6 @@ func record(t *testing.T, root *org.Placement) *org.Placement {
 		ContactDomains: []string{"@imp.example"},
 		Projects:       map[string]string{"boot": "rgb-boot-gbl-core-e5f6"},
 		Labels:         map[string]string{"bedrock-lab": "true"},
-		MonthlyBudget:  500,
 	}
 	if err := org.Fill(root, h); err != nil {
 		t.Fatalf("Fill() error = %v", err)
@@ -406,7 +405,6 @@ func TestRun(t *testing.T) {
 	wantMade := []string{
 		"account rgb-boot-gbl-tofu@rgb-boot-gbl-core-e5f6.iam.gserviceaccount.com",
 		"bucket rgb-boot-gbl-state-e5f6",
-		"budget 012345-6789AB-CDEF01|rgb organization=500 folders/" + orgFolder,
 		"folder folders/" + orgFolder + "|terraform=" + tfFolder,
 		"folder organizations/123456789012|rgb=" + orgFolder,
 		"project rgb-boot-gbl-core-e5f6 (100000000001, billing 012345-6789AB-CDEF01, 8 APIs)",
@@ -669,7 +667,6 @@ func TestRunResumes(t *testing.T) {
 	f.google.Stand(bootProject, "folders/900000000008", member)
 	f.google.Accounts["rgb-boot-gbl-tofu@rgb-boot-gbl-core-e5f6.iam.gserviceaccount.com"] = true
 	f.google.Buckets["rgb-boot-gbl-state-e5f6"], f.google.BucketProjects["rgb-boot-gbl-state-e5f6"] = true, "rgb-boot-gbl-core-e5f6"
-	f.google.SpendBudgets["012345-6789AB-CDEF01"] = []org.Budget{org.HostingBudget("rgb", 500, "900000000007")}
 	f.google.Zones["rgb-net-gbl-core-e5f6|rgb-net-gbl-dns-apps"] = createtest.ZoneNameServers
 	f.srv.AddRepo(owner, "rgb-infrastructure", &githubtest.Repo{
 		Refs: map[string]github.Object{"refs/heads/master": {Type: "commit", SHA: "init1"}}, Ancestry: map[string][]string{"init1": {"init1"}},
@@ -690,7 +687,6 @@ func TestRunResumes(t *testing.T) {
 	}
 	wantOut := []string{
 		"Folder rgb exists under organizations/123456789012: 900000000007.\n",
-		"The spend budget \"rgb organization\" stands on 012345-6789AB-CDEF01 already; the root organization's apply keeps it.\n",
 		"Project rgb-boot-gbl-core-e5f6 exists.\n",
 		"Boot identity rgb-boot-gbl-tofu@rgb-boot-gbl-core-e5f6.iam.gserviceaccount.com exists.\n",
 		"State bucket rgb-boot-gbl-state-e5f6 exists.\n",

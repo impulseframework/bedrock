@@ -17,7 +17,6 @@ import (
 	"github.com/go-playground/errors/v5"
 
 	"github.com/impulseframework/bedrock/internal/create"
-	"github.com/impulseframework/bedrock/internal/org"
 )
 
 // FakeGoogle is the stand-in. Folders are by "parent|name"; Projects, Accounts and
@@ -28,8 +27,8 @@ import (
 // on what a project holds, needs a role of the identity's that carries the call's
 // permission, on the resource or above it, and is refused with Google's PermissionDenied
 // without one. The calls on what stands outside the organization's folder (the billing
-// account and its budgets, the shared secrets) are not checked, nor is a seam never
-// opened, which is a person's.
+// account, the shared secrets) are not checked, nor is a seam never opened, which is a
+// person's.
 type FakeGoogle struct {
 	mu       sync.Mutex
 	Folders  map[string]string
@@ -50,15 +49,13 @@ type FakeGoogle struct {
 	// Denied are the calls refused for a grant the caller lacks, in order.
 	Denied []string
 	// Zones are the public zones by project|name, each with its name servers.
-	Zones   map[string][]string
-	Enabled map[string][]string
-	Billing map[string]string
-	// SpendBudgets are the budgets by billing account.
-	SpendBudgets map[string][]org.Budget
-	Grants       []string
-	Revoked      []string
-	Calls        []string
-	Identities   []string
+	Zones      map[string][]string
+	Enabled    map[string][]string
+	Billing    map[string]string
+	Grants     []string
+	Revoked    []string
+	Calls      []string
+	Identities []string
 	// Agents records each service agent asked for, by "project/service".
 	Agents []string
 	// Refuse names a call (its method name) to answer with the error, for a creation
@@ -78,34 +75,9 @@ type FakeGoogle struct {
 func New() *FakeGoogle {
 	return &FakeGoogle{
 		Folders: map[string]string{}, Projects: map[string]bool{}, Numbers: map[string]string{}, Accounts: map[string]bool{},
-		Buckets: map[string]bool{}, Zones: map[string][]string{}, Enabled: map[string][]string{}, Billing: map[string]string{}, SpendBudgets: map[string][]org.Budget{}, Refuse: map[string]error{},
+		Buckets: map[string]bool{}, Zones: map[string][]string{}, Enabled: map[string][]string{}, Billing: map[string]string{}, Refuse: map[string]error{},
 		ProjectFolders: map[string]string{}, BucketProjects: map[string]string{}, Policies: map[string]map[string][]string{}, Parents: map[string]string{},
 	}
-}
-
-// Budgets answers the billing account's budgets from memory.
-func (g *FakeGoogle) Budgets(_ context.Context, billingAccount string) ([]org.Budget, error) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if err := g.call("Budgets", billingAccount); err != nil {
-		return nil, err
-	}
-
-	return slices.Clone(g.SpendBudgets[billingAccount]), nil
-}
-
-// CreateBudget remembers the budget on the billing account, named after its place.
-func (g *FakeGoogle) CreateBudget(_ context.Context, billingAccount string, b *org.Budget) error {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if err := g.call("CreateBudget", billingAccount, b.DisplayName); err != nil {
-		return err
-	}
-	b.Name = fmt.Sprintf("billingAccounts/%s/budgets/%d", billingAccount, len(g.SpendBudgets[billingAccount])+1)
-	b.CurrencyCode = "USD"
-	g.SpendBudgets[billingAccount] = append(g.SpendBudgets[billingAccount], *b)
-
-	return nil
 }
 
 // ZoneNameServers are the name servers the stand-in assigns every zone it makes.
@@ -606,11 +578,6 @@ func (g *FakeGoogle) Made() []string {
 	}
 	for name := range g.Buckets {
 		made = append(made, "bucket "+name)
-	}
-	for account, budgets := range g.SpendBudgets {
-		for _, b := range budgets {
-			made = append(made, fmt.Sprintf("budget %s|%s=%d %s", account, b.DisplayName, b.Units, strings.Join(b.Ancestors, ",")))
-		}
 	}
 	sort.Strings(made)
 

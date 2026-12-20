@@ -162,11 +162,18 @@ type Server struct {
 	mu    sync.Mutex
 	Repos map[string]*Repo
 	// AppID and AppKey are the GitHub App whose JWT the installation endpoints accept;
-	// AppInstallation is its installation's id. The installation token it mints is the
-	// token every other endpoint accepts.
+	// AppInstallation is its installation's id. The installation token it mints with no
+	// body is the token every other endpoint accepts; one minted with a body is narrowed to
+	// what the body names (narrowedRoutes).
 	AppID           string
 	AppKey          *rsa.PublicKey
 	AppInstallation int64
+	// TokenRequests are the installation tokens asked for, oldest first: the installation
+	// and the request's body as sent, empty for a request with none.
+	TokenRequests []TokenRequest
+	// narrowed are the tokens minted for a request with a body, by token, with what the
+	// body named.
+	narrowed map[string]*narrowedToken
 	// Apps are the apps the stand-in knows beside that one, by App ID: a JWT issued by
 	// one is verified with its key, and GET /app and GET /app/installations answer with
 	// its record and installations. Conversions are the apps a manifest's code makes
@@ -314,6 +321,8 @@ const (
 	nameKey    = "name"
 	notFound   = "Not Found"
 	typeCommit = "commit"
+	// notAccessible is GitHub's answer to a token that lacks the permission a request takes.
+	notAccessible = "Resource not accessible by integration"
 )
 
 // New starts the stand-in; it stops when the test ends.
@@ -331,6 +340,7 @@ func New(t *testing.T) *Server {
 		DefaultBranch: "main",
 		OrgSecrets:    map[string]map[string]*OrgSecret{}, OrgRulesets: map[string][]*github.Ruleset{}, OrgSecretsRefused: map[string]bool{},
 		Failing:           map[string]int{},
+		narrowed:          map[string]*narrowedToken{},
 		ImmutableReleases: map[string]string{}, ImmutableReleasesHidden: map[string]bool{},
 		secretsPublic: public, secretsPrivate: private,
 	}
@@ -422,6 +432,100 @@ type App struct {
 	Key           *rsa.PublicKey
 	Record        github.App
 	Installations []github.Installation
+}
+
+// TokenRequest is one request for an installation token: the installation and the body
+// as sent, empty when the request had none.
+type TokenRequest struct {
+	Installation int64
+	Body         string
+}
+
+// narrowedToken is what a token request's body named: the repositories, without their
+// owner, and the permissions by GitHub's name of each to its level. A body that names no
+// repository reaches every one, and one that names no permission holds every one, as
+// GitHub gives a request that names neither.
+type narrowedToken struct {
+	Repositories []string          `json:"repositories"`
+	Permissions  map[string]string `json:"permissions"`
+}
+
+// narrowedRoute is a request a narrowed token is admitted to: the method, the path's
+// pattern (its second submatch the repository), and the permissions, any one of which
+// admits it at the level or above.
+type narrowedRoute struct {
+	method      string
+	re          *regexp.Regexp
+	permissions []string
+	level       string
+}
+
+// narrowedRoutes are the requests a narrowed token is admitted to, the ones the steps
+// that mint one make, each with the permission GitHub's page for the endpoint names in
+// its section "Fine-grained access tokens for ..." (read on 2026-12-19). Where the page
+// names two, at least one, the stand-in admits either. It claims nothing else about
+// GitHub: what GitHub answers a token on a repository the token does not name was not
+// read, and the stand-in answers it as a missing permission. A request not listed here is
+// refused with the method and the path, so a test that meets one says what to add.
+var narrowedRoutes = []narrowedRoute{
+	// "Get an issue": Issues (read).
+	{http.MethodGet, issueRE, []string{github.PermissionIssues}, github.LevelRead},
+	// "List issue comments": Issues (read) or Pull requests (read).
+	{http.MethodGet, commentsRE, []string{github.PermissionIssues, github.PermissionPullRequests}, github.LevelRead},
+	// "Create an issue comment": Issues (write) or Pull requests (write).
+	{http.MethodPost, commentsRE, []string{github.PermissionIssues, github.PermissionPullRequests}, github.LevelWrite},
+	// "Update an issue comment": Issues (write) or Pull requests (write).
+	{http.MethodPatch, commentRE, []string{github.PermissionIssues, github.PermissionPullRequests}, github.LevelWrite},
+	// "List deployments": Deployments (read).
+	{http.MethodGet, deploysRE, []string{github.PermissionDeployments}, github.LevelRead},
+	// "Create a deployment": Deployments (write).
+	{http.MethodPost, deploysRE, []string{github.PermissionDeployments}, github.LevelWrite},
+	// "Create a deployment status": Deployments (write).
+	{http.MethodPost, statusesRE, []string{github.PermissionDeployments}, github.LevelWrite},
+	// "List repository tags": Metadata (read).
+	{http.MethodGet, tagsRE, []string{github.PermissionMetadata}, github.LevelRead},
+	// "Compare two commits": Contents (read).
+	{http.MethodGet, compareRE, []string{github.PermissionContents}, github.LevelRead},
+	// "List pull requests": Pull requests (read).
+	{http.MethodGet, pullsRE, []string{github.PermissionPullRequests}, github.LevelRead},
+}
+
+// levelRank orders the two levels: write holds read.
+var levelRank = map[string]int{github.LevelRead: 1, github.LevelWrite: 2}
+
+// refuses is the message a request is refused with, or empty when the token may make it.
+func (g *narrowedToken) refuses(method, path string) string {
+	for _, route := range narrowedRoutes {
+		m := route.re.FindStringSubmatch(path)
+		if m == nil || route.method != method {
+			continue
+		}
+		if !g.reaches(m[2]) || !g.holds(route.permissions, route.level) {
+			return notAccessible
+		}
+
+		return ""
+	}
+
+	return notAccessible + ": the stand-in's routes a narrowed token is admitted to (narrowedRoutes) lack " + method + " " + path + "; add it with the permission GitHub's page for the endpoint names"
+}
+
+// reaches says whether the token names the repository, by name in any case.
+func (g *narrowedToken) reaches(repo string) bool {
+	if len(g.Repositories) == 0 {
+		return true
+	}
+
+	return slices.ContainsFunc(g.Repositories, func(name string) bool { return strings.EqualFold(name, repo) })
+}
+
+// holds says whether the token holds one of the permissions at the level or above.
+func (g *narrowedToken) holds(permissions []string, level string) bool {
+	if len(g.Permissions) == 0 {
+		return true
+	}
+
+	return slices.ContainsFunc(permissions, func(p string) bool { return levelRank[g.Permissions[p]] >= levelRank[level] })
 }
 
 // route pairs a path pattern with what serves it; the submatches are the pattern's.
@@ -698,8 +802,15 @@ var appRoutes = []appRoute{
 		}
 		reply(w, http.StatusOK, map[string]int64{idKey: s.AppInstallation})
 	}},
-	{tokensRE, func(s *Server, w http.ResponseWriter, _ *http.Request, m []string, issuer string) {
+	{tokensRE, func(s *Server, w http.ResponseWriter, r *http.Request, m []string, issuer string) {
 		id, _ := strconv.ParseInt(m[1], 10, 64)
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			reply(w, http.StatusBadRequest, map[string]string{messageKey: err.Error()})
+
+			return
+		}
+		s.TokenRequests = append(s.TokenRequests, TokenRequest{Installation: id, Body: string(body)})
 		known := id == s.AppInstallation
 		if app, ok := s.Apps[issuer]; ok {
 			known = slices.ContainsFunc(app.Installations, func(in github.Installation) bool { return in.ID == id })
@@ -709,7 +820,12 @@ var appRoutes = []appRoute{
 
 			return
 		}
-		reply(w, http.StatusCreated, map[string]string{"token": "test-token"})
+		if len(body) == 0 {
+			reply(w, http.StatusCreated, map[string]string{"token": "test-token"})
+
+			return
+		}
+		s.mintNarrowed(w, body)
 	}},
 }
 
@@ -736,9 +852,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	if r.Header.Get("Authorization") != "Bearer test-token" {
-		reply(w, http.StatusUnauthorized, map[string]string{messageKey: "Bad credentials"})
-
+	if !s.admitted(w, r) {
 		return
 	}
 	if status, failing := s.Failing[r.Method+" "+path]; failing {
@@ -754,6 +868,47 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	reply(w, http.StatusNotFound, map[string]string{messageKey: notFound})
+}
+
+// admitted says whether the request's token may make it, and answers it when not: the
+// whole token, test-token, makes every request; a narrowed token makes the requests of
+// narrowedRoutes on a repository it names with a permission it holds, and is answered 403
+// for any other, as GitHub answers a token without the permission; any other token is not
+// GitHub's (401).
+func (s *Server) admitted(w http.ResponseWriter, r *http.Request) bool {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if ok && token == "test-token" {
+		return true
+	}
+	grant, known := s.narrowed[token]
+	if !ok || !known {
+		reply(w, http.StatusUnauthorized, map[string]string{messageKey: "Bad credentials"})
+
+		return false
+	}
+	if refusal := grant.refuses(r.Method, r.URL.Path); refusal != "" {
+		reply(w, http.StatusForbidden, map[string]string{messageKey: refusal})
+
+		return false
+	}
+
+	return true
+}
+
+// mintNarrowed answers a token request with a body: a token of its own,
+// narrowed-token-<n> for the server's nth, remembered with the repositories and the
+// permissions the body names. The stand-in does not hold the request to the app's
+// record or to the installation's repositories.
+func (s *Server) mintNarrowed(w http.ResponseWriter, body []byte) {
+	var grant narrowedToken
+	if err := json.Unmarshal(body, &grant); err != nil {
+		reply(w, http.StatusUnprocessableEntity, map[string]string{messageKey: err.Error()})
+
+		return
+	}
+	token := fmt.Sprintf("narrowed-token-%d", len(s.narrowed)+1)
+	s.narrowed[token] = &grant
+	reply(w, http.StatusCreated, map[string]string{"token": token})
 }
 
 // canonical is the key the stand-in holds the repository under (owner/name) for a key
@@ -2155,7 +2310,7 @@ func (s *Server) secretsRefused(w http.ResponseWriter, org string) bool {
 	if !s.OrgSecretsRefused[org] {
 		return false
 	}
-	reply(w, http.StatusForbidden, map[string]string{messageKey: "Resource not accessible by integration"})
+	reply(w, http.StatusForbidden, map[string]string{messageKey: notAccessible})
 
 	return true
 }
