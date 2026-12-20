@@ -56,12 +56,17 @@ func TestTalkBack(t *testing.T) {
 			for i := range tt.earlier {
 				repo.Deployments = append(repo.Deployments, &githubtest.Deployment{ID: int64(i + 1), Request: github.DeploymentRequest{Ref: "c1", Environment: "quill-pr7"}})
 			}
-			_, gh := githubStandIn(t, repo)
+			srv, gh := githubStandIn(t, repo)
 			var out strings.Builder
 			if err := TalkBack(t.Context(), &Clients{GitHub: gh, Secrets: secrets.open}, w, &out); err != nil {
 				t.Fatalf("TalkBack() error = %v\n%s", err, out.String())
 			}
 			containsAll(t, out.String(), tt.wantOut)
+			if tt.deployer && !tt.tag {
+				wantTokenRequests(t, srv, talkBackTokenBody)
+			} else {
+				wantTokenRequests(t, srv)
+			}
 			comments := repo.Comments[7]
 			if tt.wantComment == "" {
 				if len(comments) > 0 {

@@ -287,6 +287,31 @@ func githubStandIn(t *testing.T, repo *githubtest.Repo) (*githubtest.Server, Git
 	}
 }
 
+// The bodies of the token requests the steps send for the repository acme/quill, as
+// GitHub reads them: the repository, and the permissions each step takes.
+const (
+	commentTokenBody  = `{"repositories":["quill"],"permissions":{"metadata":"read","pull_requests":"write"}}`
+	talkBackTokenBody = `{"repositories":["quill"],"permissions":{"deployments":"write","metadata":"read","pull_requests":"write"}}`
+	releaseTokenBody  = `{"repositories":["quill"],"permissions":{"contents":"write","issues":"write","metadata":"read","pull_requests":"write"}}`
+)
+
+// wantTokenRequests holds the stand-in to the token requests made, each for the app's
+// installation, with the bodies given, in order; none given, none made.
+func wantTokenRequests(t *testing.T, srv *githubtest.Server, bodies ...string) {
+	t.Helper()
+
+	got := make([]string, 0, len(srv.TokenRequests))
+	for _, r := range srv.TokenRequests {
+		if r.Installation != deployerInstall {
+			t.Errorf("a token was asked for installation %d, want %d", r.Installation, deployerInstall)
+		}
+		got = append(got, r.Body)
+	}
+	if !slices.Equal(got, bodies) {
+		t.Errorf("token requests' bodies = %q, want %q", got, bodies)
+	}
+}
+
 // deployerSubs are the substitutions naming the deployer app.
 func deployerSubs(subs map[string]string) map[string]string {
 	subs[deployerAppSub], subs[deployerKeySub] = deployerAppID, deployerKeyVersion

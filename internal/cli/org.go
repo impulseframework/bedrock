@@ -637,7 +637,7 @@ func (d deps) rootGitHubToken(ctx context.Context, p *org.Placement) (token, why
 		reasons = append(reasons, fmt.Sprintf("the infrastructure app's key in %s: %v", org.InfrastructureKeySecret, errors.Cause(err)))
 	}
 	if p.HasCloud() && d.deploy != nil && d.deploy.Secrets != nil {
-		token, err := rootorg.AppToken(ctx, &rootorg.RunClients{Secrets: d.deploy.Secrets}, d.rootOrg().GitHub, p, org.InfrastructureApp)
+		token, err := rootorg.InfrastructureToken(ctx, &rootorg.RunClients{Secrets: d.deploy.Secrets}, d.rootOrg().GitHub, p)
 		if err == nil {
 			return token, ""
 		}

@@ -339,6 +339,11 @@ func TestGuardMigrations(t *testing.T) {
 				t.Errorf("comments = %+v, want one holding %q", comments, tt.wantComment)
 			}
 			containsAll(t, strings.Join(srv.Calls, "\n"), tt.wantCalls...)
+			if tt.deployer {
+				wantTokenRequests(t, srv, commentTokenBody)
+			} else {
+				wantTokenRequests(t, srv)
+			}
 		})
 	}
 }

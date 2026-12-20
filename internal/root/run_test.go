@@ -68,6 +68,34 @@ func build(p *org.Placement, pr string) string {
 	return string(data)
 }
 
+// wantTokenRequests holds the token requests made since the first since to one per app
+// named, in order, each for the app's installation: the infrastructure app's for the whole
+// installation, with no body; the deployer app's for the plan's comment, on the source
+// repository alone with the permissions a plan's comment takes.
+func (w *world) wantTokenRequests(t *testing.T, since int, roles ...org.AppRole) {
+	t.Helper()
+
+	want := make([]string, 0, len(roles))
+	for _, role := range roles {
+		id, err := strconv.ParseInt(w.p.AppID(role), 10, 64)
+		if err != nil {
+			t.Fatalf("%s is App %q: %v", role.Title(), w.p.AppID(role), err)
+		}
+		body := ""
+		if role == org.DeployerApp {
+			body = `{"repositories":["` + w.p.SourceRepo + `"],"permissions":{"issues":"read","metadata":"read","pull_requests":"write"}}`
+		}
+		want = append(want, strconv.FormatInt(id+1, 10)+" "+body)
+	}
+	got := make([]string, 0, len(w.srv.TokenRequests)-since)
+	for _, r := range w.srv.TokenRequests[since:] {
+		got = append(got, strconv.FormatInt(r.Installation, 10)+" "+r.Body)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("token requests (installation, body) = %q, want %q", got, want)
+	}
+}
+
 // TestPlanRun: the plan trigger's run reads the pull request's placement, says what the
 // merge would change, and posts it once on the pull request as the deployer app, updating
 // the same comment on a later push.
@@ -83,9 +111,11 @@ func TestPlanRun(t *testing.T) {
 	rc.Builds = (&fakeBuilds{build: build(w.p, "7")}).open
 	req := &root.RunRequest{BuildID: "b-1", Project: w.p.Projects[org.RootProjectKey], Location: "us-central1", Dir: dir}
 	var out bytes.Buffer
+	since := len(w.srv.TokenRequests)
 	if err := root.PlanRun(context.Background(), w.clients, rc, req, &out); err != nil {
 		t.Fatalf("PlanRun() error = %v\n%s", err, out.String())
 	}
+	w.wantTokenRequests(t, since, org.InfrastructureApp, org.DeployerApp)
 	for _, want := range []string{
 		"zones: the apply creates the zone imr-root-gbl-dns-harbor-example for harbor.example",
 		"Posted the report on pull request #7 as the deployer app.",
@@ -157,9 +187,11 @@ func TestApplyRun(t *testing.T) {
 	rc.Builds = (&fakeBuilds{build: build(w.p, "")}).open
 	req := &root.RunRequest{BuildID: "b-1", Project: w.p.Projects[org.RootProjectKey], Location: "us-central1", Dir: dir}
 	var out bytes.Buffer
+	since := len(w.srv.TokenRequests)
 	if err := root.ApplyRun(context.Background(), w.clients, rc, req, &out); err != nil {
 		t.Fatalf("ApplyRun() error = %v\n%s", err, out.String())
 	}
+	w.wantTokenRequests(t, since, org.InfrastructureApp)
 	if !strings.Contains(out.String(), "zones: creates the zone imr-root-gbl-dns-harbor-example for harbor.example") {
 		t.Errorf("output:\n%s", out.String())
 	}
@@ -225,9 +257,11 @@ func TestPlanRunStopped(t *testing.T) {
 	stop := errors.New("the budgets of the billing account could not be listed in this test")
 	w.fake.Refuse["Budgets"] = stop
 	out.Reset()
+	since := len(w.srv.TokenRequests)
 	if err := root.PlanRun(context.Background(), w.clients, rc, req, &out); !errors.Is(err, stop) {
 		t.Fatalf("PlanRun() of a plan that stops = %v, want the stop's error\n%s", err, out.String())
 	}
+	w.wantTokenRequests(t, since, org.InfrastructureApp, org.DeployerApp)
 	for _, want := range []string{
 		stoppedLine + "zones: the apply creates the zone imr-root-gbl-dns-harbor-example for harbor.example\n",
 		"\nBefore the stop: ",

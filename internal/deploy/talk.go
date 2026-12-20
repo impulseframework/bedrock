@@ -49,10 +49,11 @@ type pullRequest struct {
 }
 
 // speaker opens the pull request of a pull-request build to speak on: as the deployer
-// app when the environment has one; else, when fallback is set, with the repository's
-// token (a refusal is still said); else nil, nothing to speak as. A tag build has no
-// pull request and answers nil.
-func speaker(ctx context.Context, clients *Clients, build *Build, env map[string]string, fallback bool) (*pullRequest, error) {
+// app when the environment has one, with a token for the repository alone that carries
+// the permissions given; else, when fallback is set, with the repository's token (a
+// refusal is still said); else nil, nothing to speak as. A tag build has no pull request
+// and answers nil.
+func speaker(ctx context.Context, clients *Clients, build *Build, env map[string]string, fallback bool, permissions map[string]string) (*pullRequest, error) {
 	subs := build.Substitutions
 	if subs[prNumberSub] == "" {
 		return nil, nil
@@ -66,7 +67,7 @@ func speaker(ctx context.Context, clients *Clients, build *Build, env map[string
 		return nil, err
 	}
 	pr := &pullRequest{owner: owner, repo: repo, number: number}
-	token, err := deployerToken(ctx, clients, subs, owner, repo)
+	token, err := deployerToken(ctx, clients, subs, owner, repo, permissions)
 	if err != nil {
 		return nil, err
 	}
@@ -92,22 +93,23 @@ func (pr *pullRequest) comment(ctx context.Context, body string, out io.Writer) 
 	return nil
 }
 
-// deployerToken mints the deployer app's installation token on the repository. No
-// deployer app in the environment answers empty.
-func deployerToken(ctx context.Context, clients *Clients, subs map[string]string, owner, repo string) (string, error) {
+// deployerToken mints the deployer app's installation token for the repository alone,
+// with the permissions given. No deployer app in the environment answers empty.
+func deployerToken(ctx context.Context, clients *Clients, subs map[string]string, owner, repo string, permissions map[string]string) (string, error) {
 	appID, keyVersion := subs[deployerAppSub], subs[deployerKeySub]
 	if appID == "" || keyVersion == "" {
 		return "", nil
 	}
 
-	return appToken(ctx, clients, appID, keyVersion, owner, repo, "the deployer app")
+	return appToken(ctx, clients, appID, keyVersion, owner, repo, "the deployer app", permissions)
 }
 
-// appToken mints a GitHub App's installation token on the repository: the app's private
-// key is read from Secret Manager by the version the stack names (an alias), a JWT signed with it asks GitHub
-// for the app's installation on the repository and then for a token good for an hour.
-// what names the app in an error (the deployer app, the release app).
-func appToken(ctx context.Context, clients *Clients, appID, keyVersion, owner, repo, what string) (string, error) {
+// appToken mints a GitHub App's installation token for the repository alone, with the
+// permissions given: the app's private key is read from Secret Manager by the version the
+// stack names (an alias), a JWT signed with it asks GitHub for the app's installation on
+// the repository and then for a token good for an hour. what names the app in an error
+// (the deployer app, the release app).
+func appToken(ctx context.Context, clients *Clients, appID, keyVersion, owner, repo, what string, permissions map[string]string) (string, error) {
 	secrets, err := clients.Secrets(ctx)
 	if err != nil {
 		return "", err
@@ -126,9 +128,9 @@ func appToken(ctx context.Context, clients *Clients, appID, keyVersion, owner, r
 	if err != nil {
 		return "", errors.Wrapf(err, "%s %s's installation on %s/%s", what, appID, owner, repo)
 	}
-	token, err := app.InstallationToken(ctx, installation)
+	token, err := app.RepositoryToken(ctx, installation, repo, permissions)
 	if err != nil {
-		return "", errors.Wrapf(err, "a token for %s %s's installation %d", what, appID, installation)
+		return "", repositoryTokenRefused(err, what, appID, installation, owner, repo, permissions)
 	}
 
 	return token, nil

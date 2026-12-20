@@ -894,7 +894,7 @@ func PlanEnvironments(ctx context.Context, clients *Clients, w Workspace, req *B
 	if err := previews(ctx, clients, w, subs, m, out); err != nil {
 		return err
 	}
-	pr, err := speaker(ctx, clients, build, env, false)
+	pr, err := speaker(ctx, clients, build, env, false, CommentPermissions)
 	if err != nil || pr == nil {
 		return err
 	}
@@ -1074,7 +1074,7 @@ func planIdentities(subs map[string]string) (map[string]string, error) {
 // refuse says a refusal on the pull request (with the repository's token when the
 // environment has no deployer app) and answers the error.
 func refuse(ctx context.Context, clients *Clients, build *Build, env map[string]string, body string, cause error, out io.Writer) error {
-	pr, err := speaker(ctx, clients, build, env, true)
+	pr, err := speaker(ctx, clients, build, env, true, CommentPermissions)
 	if err != nil {
 		return err
 	}

@@ -423,6 +423,28 @@ func (r *fakeRunner) lines() []string {
 	return lines
 }
 
+// planCommentTokenBody is the body of the deployer's token request for the plans'
+// comments, as GitHub reads it: the infrastructure repository alone, and the permissions a
+// plan's comment takes.
+const planCommentTokenBody = `{"repositories":["` + repoName + `"],"permissions":{"issues":"read","metadata":"read","pull_requests":"write"}}`
+
+// wantTokenRequests holds the stand-in to the token requests made, each for the app's
+// installation, with the bodies given, in order: empty for the whole installation.
+func (f *flow) wantTokenRequests(t *testing.T, bodies ...string) {
+	t.Helper()
+
+	got := make([]string, 0, len(f.srv.TokenRequests))
+	for _, r := range f.srv.TokenRequests {
+		if r.Installation != installation {
+			t.Errorf("a token was asked for installation %d, want %d", r.Installation, installation)
+		}
+		got = append(got, r.Body)
+	}
+	if !slices.Equal(got, bodies) {
+		t.Errorf("token requests' bodies = %q, want %q", got, bodies)
+	}
+}
+
 // flow is a run's seams over the fakes.
 type flow struct {
 	builds  *fakeBuilds
@@ -559,6 +581,7 @@ func TestPlan(t *testing.T) {
 	if !strings.Contains(comments[4].Body, "at head1: The plan failed: `Reference to undeclared resource: A managed resource \"google_project\" \"x\" has not been declared in the root module.`.\n") {
 		t.Errorf("2-env prd's comment lacks its verdict:\n%s", comments[4].Body)
 	}
+	f.wantTokenRequests(t, planCommentTokenBody)
 }
 
 // TestPlanRefusals: the plan's refusals and its quiet paths, each with its message.
@@ -745,6 +768,7 @@ func TestPlanOrgToken(t *testing.T) {
 					t.Errorf("%s runs without the installation token: %v", c, c.Env)
 				}
 			}
+			f.wantTokenRequests(t, "")
 		})
 	}
 }

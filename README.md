@@ -3586,6 +3586,14 @@ organization's GitHub plan, so its plan must include all four.
   on all repositories; and Google's Cloud Build GitHub App,
   installed on the organization for all repositories as the Bot Account before the
   bootstrap, which finds the installation through the infrastructure app.
+- **Tokens for one repository's step.** An installation token bedrock mints for a step
+  that works in one repository reaches that repository alone and carries the permissions
+  the step uses: Pull requests, read and write, for what the pipeline says on a pull
+  request, and with them Issues, read, for a plan's comment, which reads the pull
+  request as an issue to find the comment it rewrites; Deployments, read and write, as
+  well for the talk-back; Contents, Issues and Pull requests, read and write, for the
+  release job; each with Metadata, read. The infrastructure app's tokens, whose work is
+  across the organization's repositories, carry all the app holds.
 
 And one account: the Bot Account (`githubBotAccount`, under bedrock org above), a
 GitHub user that is an owner of the organization and acts for no person, whose classic

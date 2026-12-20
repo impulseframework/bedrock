@@ -484,7 +484,7 @@ func (s *stack) apply(ctx context.Context, build *Build, env map[string]string) 
 	if env[replaceDatabaseFact] != trueValue || env[reloadReasonFact] == gcbrun+" reload-db" {
 		return facts, templates, nil
 	}
-	pr, err := speaker(ctx, s.clients, build, env, false)
+	pr, err := speaker(ctx, s.clients, build, env, false, CommentPermissions)
 	if err != nil || pr == nil {
 		return facts, templates, err
 	}
