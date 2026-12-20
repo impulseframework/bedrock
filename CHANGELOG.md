@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.4.0](https://github.com/impulseframework/bedrock/compare/v0.3.1...v0.4.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* one spend budget per root organization takes the place of one per hosting organization. A root organization's placement.json must name organizationsMonthlyBudget, the amount of the budget on its own folder and each of its hosting organizations' folders (bedrock org bootstrap takes --organizations-monthly-budget, or asks for it). A hosting organization's placement.json, and its record in the root organization's repository, that names monthlyBudget is refused: take the line out. bedrock no longer makes, keeps or deletes a spend budget per hosting organization; one an earlier release made stays on the billing account until a person deletes it in the Billing console ([#39](https://github.com/impulseframework/bedrock/issues/39))
+* bedrock refuses an application whose migrate command is a program of its own (a cmd/deployment/migrate/main.go that does not call the framework's deployment.Main). Write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them since impulse 0.7 ([#39](https://github.com/impulseframework/bedrock/issues/39))
+
+### Features
+
+* a root organization keeps one spend budget, `<prefix> organizations`, on its own folder and the folder of each hosting organization it created. A hosting organization's folder joins it when its creation makes the folder, and leaves it when its entry is taken out of hostingOrganizations. An alert does not say which organization spent; the billing export shows spend by project ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* a root organization's spend budget on the whole billing account is optional: bedrock org bootstrap makes one only when --monthly-budget is given and no longer asks for it at the terminal, and a root organization's placement.json may leave monthlyBudget out, so a billing account that several root organizations share is watched whole by the one that names it. A budget a root organization stops naming is no longer kept, and stays on the account until a person deletes it in the Billing console ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* an installation token bedrock mints for one repository's step (a plan's comment, what the pipeline says on a pull request, the talk-back, the release job) reaches that repository alone, with the permissions the step uses. The infrastructure app's tokens, whose work is across the organization, are unchanged ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* one spend budget per root organization takes the place of one per hosting organization. A root organization's placement.json must name organizationsMonthlyBudget, the amount of the budget on its own folder and each of its hosting organizations' folders (bedrock org bootstrap takes --organizations-monthly-budget, or asks for it). A hosting organization's placement.json, and its record in the root organization's repository, that names monthlyBudget is refused: take the line out. bedrock no longer makes, keeps or deletes a spend budget per hosting organization; one an earlier release made stays on the billing account until a person deletes it in the Billing console ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* the gcloud, docker and OpenTofu images the pipeline's and the triggers' steps run in are named by digest, as the Go and Node images are. A bedrock release moves them ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* the workload identity provider an application's operations workflow signs in through matches the GitHub organization and the repository by their numeric ids, which 1-org reads and publishes (github_organization_id, application_repository_ids), not by their names. An environment takes the rule when 1-org and then 2-env are applied, which the merge that brings this bedrock does. A repository deleted and made again under the same name has a new id: its operations workflow is refused until 1-org and then 2-env are applied again ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+
+
+### Bug Fixes
+
+* bedrock refuses an application whose migrate command is a program of its own (a cmd/deployment/migrate/main.go that does not call the framework's deployment.Main). Write main as deployment.Main(deploy.Command()) and declare the deployment.Command in pkg/deploy, as impulse new writes them since impulse 0.7 ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* bedrock render, check, migration check, secret, where and the deploy trigger read the migrate command an application made by impulse 0.7 declares, the Open of the deployment.Command its main hands the framework's deployment.Main; such an application was refused with "cmd/deployment/migrate/main.go does not import the config package" ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+
+
+### Documentation
+
+* the comment over the load balancer's SSL policy (2-net) no longer says the organization policy gcp.restrictTLSVersion keeps it from being loosened: that policy restricts Google Cloud's own domain names, and the SSL policy alone holds the load balancer to TLS 1.2 ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* the README says to build each level the migrate command needs by calling its constructor in Open itself; bedrock does not look inside the functions Open calls ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+
+
+### Code Upgrade
+
+* **deps:** bedrock builds on impulse v0.7.2 ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+* **deps:** cloud.google.com/go/secretmanager 1.25.0, genproto and gax-go 2.27.1 ([#39](https://github.com/impulseframework/bedrock/issues/39)) ([7baa633](https://github.com/impulseframework/bedrock/commit/7baa63374fb194d9d435d91fe1d94511d4502da5))
+
 ## [0.3.1](https://github.com/impulseframework/bedrock/compare/v0.3.0...v0.3.1) (2026-12-11)
 
 
