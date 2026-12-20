@@ -2899,7 +2899,7 @@ func TestOperationsFederation(t *testing.T) {
 			},
 		},
 		{
-			name: "1-org reads the organization's id, and nothing else of the organization",
+			name: "1-org reads the organization's id, without its repositories and members",
 			path: "1-org/github.tf",
 			want: []string{
 				"data \"github_organization\" \"this\" {\n  name         = var.github_organization\n  summary_only = true\n}\n",

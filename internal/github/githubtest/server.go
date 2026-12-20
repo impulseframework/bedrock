@@ -897,8 +897,8 @@ func (s *Server) admitted(w http.ResponseWriter, r *http.Request) bool {
 
 // mintNarrowed answers a token request with a body: a token of its own,
 // narrowed-token-<n> for the server's nth, remembered with the repositories and the
-// permissions the body names. The stand-in does not hold the
-// request to the app's record or to the installation's repositories.
+// permissions the body names. The stand-in does not hold the request to the app's
+// record or to the installation's repositories.
 func (s *Server) mintNarrowed(w http.ResponseWriter, body []byte) {
 	var grant narrowedToken
 	if err := json.Unmarshal(body, &grant); err != nil {

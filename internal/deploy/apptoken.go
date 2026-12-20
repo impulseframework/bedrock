@@ -44,7 +44,10 @@ var (
 		github.PermissionPullRequests: github.LevelWrite,
 	}
 	// ReleasePermissions are for the release job, the merge-back guard and release-please:
-	// what the release app holds in every root organization (internal/org's declaration).
+	// the four the release app holds in every root organization (internal/org's
+	// declaration), not a reading of release-please's calls, which were not all read. The
+	// job's own calls take Contents read and Pull requests read; release-please's comment
+	// and label calls take Pull requests write.
 	ReleasePermissions = map[string]string{
 		github.PermissionContents:     github.LevelWrite,
 		github.PermissionIssues:       github.LevelWrite,
