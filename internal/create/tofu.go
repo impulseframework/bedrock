@@ -119,7 +119,7 @@ type stateModule struct {
 		Type    string `json:"type"`
 		Tainted bool   `json:"tainted"`
 	} `json:"resources"`
-	ChildModules []stateModule `json:"child_modules"` //nolint:tagliatelle // tofu's name
+	ChildModules []stateModule `json:"child_modules"`
 }
 
 // taintedProjects lists the addresses of the tainted google_project resources in the
@@ -127,7 +127,7 @@ type stateModule struct {
 func taintedProjects(data []byte) []string {
 	var state struct {
 		Values struct {
-			RootModule stateModule `json:"root_module"` //nolint:tagliatelle // tofu's name
+			RootModule stateModule `json:"root_module"`
 		} `json:"values"`
 	}
 	if len(data) == 0 || json.Unmarshal(data, &state) != nil {

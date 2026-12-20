@@ -440,7 +440,7 @@ func withPrograms(m *testing.M) int {
 		_ = os.RemoveAll(dir)
 	}()
 	gcloudProgram = filepath.Join(dir, "gcloud")
-	if err := os.WriteFile(gcloudProgram, []byte(gcloudStandIn), 0o700); err != nil { //nolint:gosec // the stand-in is run
+	if err := os.WriteFile(gcloudProgram, []byte(gcloudStandIn), 0o700); err != nil {
 		fmt.Fprintf(os.Stderr, "the stand-in for gcloud: %v\n", err)
 
 		return 1

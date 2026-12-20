@@ -54,7 +54,7 @@ type Library struct {
 // is an organization variable, the author a release workflow accepts a release from.
 const (
 	RootEnvironment          = "bedrock"
-	InfrastructureKeySecret  = "BEDROCK_INFRASTRUCTURE_APP_KEY" //nolint:gosec // a secret's name, never its value
+	InfrastructureKeySecret  = "BEDROCK_INFRASTRUCTURE_APP_KEY"
 	ReleaseClientIDOrgSecret = "RELEASE_PLEASE_APP_CLIENT_ID"
 	ReleaseKeyOrgSecret      = "RELEASE_PLEASE_APP_PEM"
 	ReleaseLoginVariable     = "RELEASE_APP_LOGIN"

@@ -331,12 +331,12 @@ linters:
           - paralleltest
         path: internal/cli/upgrade_test\.go
         text: TestUpgrade
-      # The GitHub API's JSON is snake_case, and so is the plan tofu show -json writes;
-      # the client, its stand-in, the release listing and the plan guard write the wire
-      # names as they are defined.
+      # The GitHub API's JSON is snake_case, and so are the plan and the state that
+      # tofu show -json writes; the client, its stand-in, the release listing, the plan
+      # guard and the creation's taint check write the wire names as they are defined.
       - linters:
           - tagliatelle
-        path: internal/(github/|release/|deploy/guardplan\.go)
+        path: internal/(github/|release/|deploy/guardplan\.go|create/tofu\.go)
       # The GitHub API stand-in answers the tests' own client, in JSON. Where an answer
       # cannot be encoded it writes the encoder's error in its place, for the test's
       # failure to show: no browser renders it. (The taint analysis reports it with
@@ -368,6 +368,36 @@ linters:
           - gosec
         path: internal/cli/upgrade\.go
         text: G204
+      # The tests name the bodies of the steps' token requests after the token each asks
+      # for; a body holds a repository and its permissions, no credential.
+      - linters:
+          - gosec
+        path: internal/deploy/steps_test\.go
+        text: G101
+      # The constants are the names a root organization's workflows read their secrets
+      # and variables under on GitHub: each holds a name, never a value.
+      - linters:
+          - gosec
+        path: internal/org/libraries\.go
+        text: G101
+      # The bootstrap's clone runs git in the directory it rendered, with arguments it
+      # composes from the placement: running git is the function's purpose.
+      - linters:
+          - gosec
+        path: internal/root/gitclone\.go
+        text: G204
+      # The rendered workflows' shell tests write a stand-in for gcloud and run it, so
+      # the file is a program: 0700.
+      - linters:
+          - gosec
+        path: internal/render/workflowshell_test\.go
+        text: G306
+      # BigQuery gives a table's last change as milliseconds since 1970, unsigned; they
+      # fit an int64 for the next 290 million years.
+      - linters:
+          - gosec
+        path: internal/root/googleimpl\.go
+        text: 'G115: integer overflow conversion uint64 -> int64'
     paths:
       - third_party$
       - builtin$
