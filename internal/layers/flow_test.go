@@ -428,23 +428,6 @@ func (r *fakeRunner) lines() []string {
 // plan's comment takes.
 const planCommentTokenBody = `{"repositories":["` + repoName + `"],"permissions":{"issues":"read","metadata":"read","pull_requests":"write"}}`
 
-// wantTokenRequests holds the stand-in to the token requests made, each for the app's
-// installation, with the bodies given, in order: empty for the whole installation.
-func (f *flow) wantTokenRequests(t *testing.T, bodies ...string) {
-	t.Helper()
-
-	got := make([]string, 0, len(f.srv.TokenRequests))
-	for _, r := range f.srv.TokenRequests {
-		if r.Installation != installation {
-			t.Errorf("a token was asked for installation %d, want %d", r.Installation, installation)
-		}
-		got = append(got, r.Body)
-	}
-	if !slices.Equal(got, bodies) {
-		t.Errorf("token requests' bodies = %q, want %q", got, bodies)
-	}
-}
-
 // flow is a run's seams over the fakes.
 type flow struct {
 	builds  *fakeBuilds
@@ -492,6 +475,23 @@ func (f *flow) clients() *Clients {
 		GitHub: func(token string) *github.Client {
 			return github.New(f.srv.URL, token)
 		},
+	}
+}
+
+// wantTokenRequests holds the stand-in to the token requests made, each for the app's
+// installation, with the bodies given, in order: empty for the whole installation.
+func (f *flow) wantTokenRequests(t *testing.T, bodies ...string) {
+	t.Helper()
+
+	got := make([]string, 0, len(f.srv.TokenRequests))
+	for _, r := range f.srv.TokenRequests {
+		if r.Installation != installation {
+			t.Errorf("a token was asked for installation %d, want %d", r.Installation, installation)
+		}
+		got = append(got, r.Body)
+	}
+	if !slices.Equal(got, bodies) {
+		t.Errorf("token requests' bodies = %q, want %q", got, bodies)
 	}
 }
 

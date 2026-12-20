@@ -290,9 +290,9 @@ func githubStandIn(t *testing.T, repo *githubtest.Repo) (*githubtest.Server, Git
 // The bodies of the token requests the steps send for the repository acme/quill, as
 // GitHub reads them: the repository, and the permissions each step takes.
 const (
-	commentTokenBody  = `{"repositories":["quill"],"permissions":{"metadata":"read","pull_requests":"write"}}`
-	talkBackTokenBody = `{"repositories":["quill"],"permissions":{"deployments":"write","metadata":"read","pull_requests":"write"}}`
-	releaseTokenBody  = `{"repositories":["quill"],"permissions":{"contents":"write","issues":"write","metadata":"read","pull_requests":"write"}}`
+	commentTokenBody  = `{"repositories":["quill"],"permissions":{"metadata":"read","pull_requests":"write"}}`                                     //nolint:gosec // a token request's body: a repository and permissions, no credential
+	talkBackTokenBody = `{"repositories":["quill"],"permissions":{"deployments":"write","metadata":"read","pull_requests":"write"}}`               //nolint:gosec // a token request's body: a repository and permissions, no credential
+	releaseTokenBody  = `{"repositories":["quill"],"permissions":{"contents":"write","issues":"write","metadata":"read","pull_requests":"write"}}` //nolint:gosec // a token request's body: a repository and permissions, no credential
 )
 
 // wantTokenRequests holds the stand-in to the token requests made, each for the app's
