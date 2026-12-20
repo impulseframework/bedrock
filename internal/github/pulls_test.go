@@ -67,6 +67,8 @@ func TestLatestPullRequest(t *testing.T) {
 func tokenStandIn(t *testing.T) (*githubtest.Server, *github.Client) {
 	t.Helper()
 
+	// The stand-in's app key is the kind GitHub issues an app: RSA, 2048 bits.
+	// nosemgrep: go.lang.security.audit.crypto.use_of_weak_rsa_key.use-of-weak-rsa-key
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
