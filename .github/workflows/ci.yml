@@ -23,7 +23,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: impulseframework/workflows/.github/workflows/golang-ci.yml@a6352c7191cacb89c40cd9775ab653e881b4bb43 # v0.1.1
+    uses: impulseframework/workflows/.github/workflows/golang-ci.yml@e4f839b157cf6886a9d07aae09388e81a385e18f # v0.1.2
     with:
       # The module has no build tag of its own (unix and !unix are the platform's), so the
       # untagged leg is the only one.
@@ -32,4 +32,4 @@ jobs:
   semantic-titles:
     permissions:
       pull-requests: read
-    uses: impulseframework/workflows/.github/workflows/semantic-pull-request-title.yml@a6352c7191cacb89c40cd9775ab653e881b4bb43 # v0.1.1
+    uses: impulseframework/workflows/.github/workflows/semantic-pull-request-title.yml@e4f839b157cf6886a9d07aae09388e81a385e18f # v0.1.2
